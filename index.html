@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GF.05 Kitchen / Dining — Synced 2D + 3D Planner</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <div class="brand-title" id="brand-title">GF.05 — Kitchen / Dining Planner</div>
+        <div class="brand-meta" id="brand-meta">5.44m × 4.06m</div>
+      </div>
+
+      <div class="topbar-center">
+        <select class="select" id="variant-select" title="Switch layout variant"></select>
+        <button class="btn primary" id="btn-day-night" style="display:none;" title="Transform between Daytime Menu Salon and Nighttime 15-Cover Service">🌙 Switch to Night Service</button>
+        <button class="btn" id="btn-clone-variant" title="Duplicate current layout as a new concept">+ Clone Variant</button>
+      </div>
+
+      <div class="topbar-right">
+        <div class="sync-pill" id="sync-pill" title="Two-way live sync with layout.json">
+          <span class="dot"></span>
+          <span id="sync-text">Synced · layout.json</span>
+        </div>
+
+        <div class="dropdown">
+          <button class="btn primary" id="btn-add-menu">+ Add Item</button>
+          <div class="dropdown-menu" id="add-menu">
+            <button class="dropdown-item" data-template="base_unit">Base Cabinet <span class="dim">1200×600</span></button>
+            <button class="dropdown-item" data-template="island">Kitchen Island <span class="dim">2000×950</span></button>
+            <button class="dropdown-item" data-template="tall_unit">Tall Pantry <span class="dim">600×600</span></button>
+            <button class="dropdown-item" data-template="wall_unit">Wall Cabinet <span class="dim">1000×320</span></button>
+            <button class="dropdown-item" data-template="sink_unit">Sink Unit <span class="dim">1000×600</span></button>
+            <button class="dropdown-item" data-template="hob">Gas / Induction Hob <span class="dim">600×520</span></button>
+            <button class="dropdown-item" data-template="fridge">Fridge-Freezer <span class="dim">600×620</span></button>
+            <button class="dropdown-item" data-template="dining_table">Dining Table <span class="dim">1600×900</span></button>
+            <button class="dropdown-item" data-template="stool">Bar Stool <span class="dim">360×360</span></button>
+          </div>
+        </div>
+
+        <button class="btn" id="btn-export-svg" title="Download 2D architectural floorplan as SVG">Export SVG</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- LEFT PANE: 2D ARCHITECTURAL FLOORPLAN -->
+      <section class="pane" id="pane-2d">
+        <div class="pane-toolbar">
+          <div class="toolbar-group">
+            <span class="pane-label">2D Plan</span>
+            <button class="btn btn-sm" id="btn-2d-overlay" title="Overlay original 1:100 architectural drawing">1:100 Ref</button>
+            <button class="btn btn-sm active" id="btn-2d-wallcabs" title="Toggle overhead wall cabinets">Wall Cabs</button>
+            <button class="btn btn-sm active" id="btn-2d-sockets" title="Toggle UK & USB-C sockets">Sockets</button>
+            <button class="btn btn-sm active" id="btn-2d-extras" title="Toggle everyday items (kettle, toaster, cutting board, laid table)">Extras</button>
+            <button class="btn btn-sm active" id="btn-2d-dims" title="Toggle room and clearance dimensions">Dims</button>
+            <button class="btn btn-sm active" id="btn-2d-snap" title="Snap dragging to 50mm grid">Snap 50mm</button>
+            <button class="btn btn-sm" id="btn-2d-measure" title="Click two points to measure (Shortcut: M)">Measure</button>
+          </div>
+          <div class="toolbar-group">
+            <button class="btn btn-sm" id="btn-2d-reset">Reset</button>
+          </div>
+        </div>
+        <div class="pane-body">
+          <svg id="svg-2d"></svg>
+          <div class="pane-legend">1 grid = 500mm · Drag to move · R to rotate</div>
+          <div class="pane-overlay-note" id="variant-note"></div>
+        </div>
+      </section>
+
+      <div class="divider" id="divider" title="Drag to resize panes"></div>
+
+      <!-- RIGHT PANE: LIVE 3D MODEL -->
+      <section class="pane" id="pane-3d">
+        <div class="pane-toolbar">
+          <div class="toolbar-group">
+            <span class="pane-label">3D Model</span>
+            <button class="btn btn-sm" data-cam="orbit">Orbit</button>
+            <button class="btn btn-sm" data-cam="entry">From Entry</button>
+            <button class="btn btn-sm" data-cam="patio">From Patio</button>
+            <button class="btn btn-sm" data-cam="cook">Cook View</button>
+            <button class="btn btn-sm" data-cam="top">Top 3D</button>
+          </div>
+          <div class="toolbar-group">
+            <button class="btn btn-sm active" id="btn-3d-cutaway" title="Auto-hide front walls while orbiting">Cutaway</button>
+            <button class="btn btn-sm active" id="btn-3d-wallcabs" title="Show/hide upper wall cabinets">Wall Cabs</button>
+            <button class="btn btn-sm active" id="btn-3d-sun" title="Toggle sunlight from garden">☀ Sun: On</button>
+            <button class="btn btn-sm active" id="btn-3d-lights" title="Cycle room lights: Bright / Dim / Off">💡 Lights: Bright</button>
+            <button class="btn btn-sm" id="btn-3d-grid" title="Toggle floor grid">Grid</button>
+          </div>
+        </div>
+        <div class="pane-body">
+          <div id="canvas-3d"></div>
+          <div class="pane-overlay-note">Left-drag orbit · Right-drag pan · Scroll zoom · Click item to inspect</div>
+        </div>
+      </section>
+
+      <!-- FLOATING INSPECTOR -->
+      <aside class="inspector" id="inspector">
+        <div class="inspector-header">
+          <span class="inspector-title" id="insp-title">Selected Item</span>
+          <button class="btn btn-sm" id="insp-close">✕</button>
+        </div>
+        <div class="inspector-body">
+          <div class="field">
+            <label>Label</label>
+            <input type="text" id="insp-label" />
+          </div>
+          <div class="field-row">
+            <div class="field"><label>X (mm)</label><input type="number" id="insp-cx" step="50" /></div>
+            <div class="field"><label>Y (mm)</label><input type="number" id="insp-cy" step="50" /></div>
+            <div class="field"><label>Elev (mm)</label><input type="number" id="insp-z" step="50" /></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Width (mm)</label><input type="number" id="insp-w" step="50" /></div>
+            <div class="field"><label>Depth (mm)</label><input type="number" id="insp-d" step="50" /></div>
+            <div class="field"><label>Height (mm)</label><input type="number" id="insp-h" step="50" /></div>
+          </div>
+          <div class="field-row">
+            <div class="field"><label>Rot (°)</label><input type="number" id="insp-rot" step="15" /></div>
+            <div class="field"><label>Body</label><input type="color" id="insp-color" /></div>
+            <div class="field"><label>Worktop</label><input type="color" id="insp-wt-color" /></div>
+          </div>
+          <div class="field">
+            <label>Notes</label>
+            <input type="text" id="insp-notes" placeholder="Optional note…" />
+          </div>
+          <div class="inspector-actions">
+            <button class="btn btn-sm" id="insp-rotate">Rotate 90°</button>
+            <button class="btn btn-sm" id="insp-dup">Duplicate</button>
+            <button class="btn btn-sm danger" id="insp-delete">Delete</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

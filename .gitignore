@@ -1,0 +1,8 @@
+# Exclude private house photos, local server, and notes from public GitHub Pages repo
+assets/
+server.py
+DESIGN_BRIEF.md
+__pycache__/
+*.pyc
+.DS_Store
+*.tmp

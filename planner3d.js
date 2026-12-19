@@ -1,0 +1,1609 @@
+import * as THREE from "three";
+import { OrbitControls } from "./vendor/OrbitControls.js";
+
+function makeTileTexture(baseHex = "#36383b", groutHex = "#242629") {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle stone grain
+  for (let i = 0; i < 1800; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const a = Math.random() * 0.05;
+    ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+  ctx.strokeStyle = groutHex;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, 252, 252);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeStainedGlassTexture() {
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  // Pale frosted background
+  ctx.fillStyle = "#dbeafe";
+  ctx.fillRect(0, 0, 128, 256);
+  // Colored border strips (amber/blue/green)
+  ctx.fillStyle = "#dc2626"; ctx.fillRect(8, 8, 112, 16); ctx.fillRect(8, 232, 112, 16);
+  ctx.fillStyle = "#2563eb"; ctx.fillRect(8, 24, 16, 208); ctx.fillRect(104, 24, 16, 208);
+  // Central green & ruby diamond motifs matching the photo
+  ctx.fillStyle = "#16a34a";
+  ctx.beginPath(); ctx.moveTo(64, 48); ctx.lineTo(92, 92); ctx.lineTo(64, 136); ctx.lineTo(36, 92); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#b91c1c";
+  ctx.beginPath(); ctx.arc(64, 92, 16, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#0ea5e9";
+  ctx.beginPath(); ctx.moveTo(64, 140); ctx.lineTo(92, 184); ctx.lineTo(64, 224); ctx.lineTo(36, 184); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#eab308";
+  ctx.beginPath(); ctx.arc(64, 184, 14, 0, Math.PI * 2); ctx.fill();
+  // Dark lead lines
+  ctx.strokeStyle = "#1f2937";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(8, 8, 112, 240);
+  ctx.strokeRect(24, 24, 80, 208);
+  for (let y = 56; y < 230; y += 36) {
+    ctx.beginPath(); ctx.moveTo(8, y); ctx.lineTo(120, y); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeSandstoneTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  // Warm beige sandstone paving slabs with subtle natural stone variation
+  const tones = ["#ddd0bc", "#d5c6af", "#e2d7c5", "#d9cbb5"];
+  const slabs = [
+    [0, 0, 128, 128], [128, 0, 128, 128],
+    [0, 128, 160, 128], [160, 128, 96, 128],
+  ];
+  slabs.forEach(([x, y, w, h], idx) => {
+    ctx.fillStyle = tones[idx % tones.length];
+    ctx.fillRect(x, y, w, h);
+  });
+  for (let i = 0; i < 1600; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    ctx.fillStyle = Math.random() > 0.5 ? "rgba(255,255,255,0.06)" : "rgba(120,95,65,0.05)";
+    ctx.fillRect(x, y, 2, 2);
+  }
+  ctx.strokeStyle = "#b8ab96";
+  ctx.lineWidth = 3;
+  slabs.forEach(([x, y, w, h]) => ctx.strokeRect(x + 1, y + 1, w - 2, h - 2));
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 5);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export class Planner3D {
+  constructor(containerEl, callbacks) {
+    this.container = containerEl;
+    this.cb = callbacks;
+    this.data = null;
+    this.selectedId = null;
+    this.options = {
+      cutawayWalls: true,
+      showWallCabs: true,
+      showExtras: true,
+      showGrid: false,
+      sunOn: true,
+      lightMode: "bright", // "bright" | "dim" | "off"
+    };
+
+    this.wallGroups = [];
+    this.itemMeshes = new Map();
+    this.roomCenter = new THREE.Vector3(2.7, 1.0, 2.0);
+    this.selectionBox = null;
+    this.ceilingSpots = [];
+    this.ledPanelMeshes = [];
+    this.ledPanelLights = [];
+
+    this._initScene();
+    this._initEvents();
+    this._animate();
+  }
+
+  _initScene() {
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color("#161d26");
+
+    const w = this.container.clientWidth || 640;
+    const h = this.container.clientHeight || 480;
+
+    this.camera = new THREE.PerspectiveCamera(46, w / h, 0.05, 80);
+    this.camera.position.set(5.8, 6.4, -1.4);
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    this.renderer.setSize(w, h);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.08;
+    this.container.appendChild(this.renderer.domElement);
+
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true;
+    this.controls.dampingFactor = 0.08;
+    // Allow orbiting below parallel so user can inspect overhangs, extractors & underside details from below
+    this.controls.maxPolarAngle = Math.PI - 0.08;
+    this.controls.minDistance = 0.5;
+    this.controls.maxDistance = 22;
+    this.controls.target.copy(this.roomCenter);
+    this.controls.update();
+
+    // Lighting: controllable Sunlight + 3-mode Room Lighting (Bright / Dim / Off)
+    this.hemiLight = new THREE.HemisphereLight("#eaf4ff", "#4a433b", 0.92);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight("#fff5e4", 1.35);
+    this.sunLight.position.set(10.5, 7.2, 2.6);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.camera.near = 1;
+    this.sunLight.shadow.camera.far = 25;
+    this.sunLight.shadow.camera.left = -7;
+    this.sunLight.shadow.camera.right = 7;
+    this.sunLight.shadow.camera.top = 7;
+    this.sunLight.shadow.camera.bottom = -7;
+    this.sunLight.shadow.bias = -0.0008;
+    this.scene.add(this.sunLight);
+
+    // Ceiling recessed downlight grid (12 visible ceiling spots + 4 interior light pools)
+    this.ceilingGroup = new THREE.Group();
+    this.scene.add(this.ceilingGroup);
+    this.roomLights = [];
+    const lightPositions = [
+      [1.3, 2.62, 1.6], [1.3, 2.62, 3.1],
+      [3.3, 2.62, 1.4], [3.3, 2.62, 3.0],
+      [4.7, 2.62, 2.0],
+    ];
+    for (const [lx, ly, lz] of lightPositions) {
+      const pl = new THREE.PointLight("#fff4e0", 0.65, 8.5, 1.4);
+      pl.position.set(lx, ly, lz);
+      this.scene.add(pl);
+      this.roomLights.push(pl);
+    }
+    this._buildCeilingDownlights();
+
+    // Groups
+    this.roomGroup = new THREE.Group();
+    this.itemsGroup = new THREE.Group();
+    this.envGroup = new THREE.Group();
+    this.scene.add(this.envGroup, this.roomGroup, this.itemsGroup);
+
+    this.gridHelper = new THREE.GridHelper(12, 24, "#475569", "#293548");
+    this.gridHelper.position.set(2.7, 0.004, 2.0);
+    this.gridHelper.visible = this.options.showGrid;
+    this.scene.add(this.gridHelper);
+
+    this._buildGardenBackdrop();
+
+    // Resize observer
+    this.resizeObs = new ResizeObserver(() => this.resize());
+    this.resizeObs.observe(this.container);
+  }
+
+  _buildCeilingDownlights() {
+    // 12 recessed architectural ceiling downlights (visible when orbiting below parallel!)
+    const rimMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", metalness: 0.7, roughness: 0.3 });
+    const xs = [1.15, 2.15, 3.25, 4.55];
+    const zs = [0.95, 2.05, 3.15];
+    for (const x of xs) {
+      for (const z of zs) {
+        if (x < 1.2 && z < 1.2) continue;
+        const bulbMat = new THREE.MeshStandardMaterial({
+          color: "#fffbeb", emissive: "#fff3c4", emissiveIntensity: 1.5, roughness: 0.2,
+        });
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.015, 16), rimMat);
+        rim.position.set(x, 2.69, z);
+        const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.018, 16), bulbMat);
+        bulb.position.set(x, 2.685, z);
+        this.ceilingGroup.add(rim, bulb);
+        this.ceilingSpots.push(bulbMat);
+      }
+    }
+  }
+
+  _applyLighting() {
+    const sun = this.options.sunOn;
+    const mode = this.options.lightMode; // "bright" | "dim" | "off"
+
+    this.scene.background = new THREE.Color(sun ? "#1b2430" : "#0b0e14");
+    this.sunLight.intensity = sun ? 1.35 : 0.0;
+    this.hemiLight.intensity = sun ? 0.85 : (mode === "off" ? 0.12 : 0.22);
+
+    const ptIntensity = mode === "bright" ? 1.15 : (mode === "dim" ? 0.28 : 0.0);
+    const ptColor = mode === "dim" ? "#ffbe73" : "#fff6e8";
+    for (const pl of this.roomLights) {
+      pl.intensity = ptIntensity;
+      pl.color.set(ptColor);
+    }
+
+    const spotEmissive = mode === "bright" ? 2.2 : (mode === "dim" ? 0.55 : 0.0);
+    const spotCol = mode === "dim" ? "#ffb35c" : "#fff7db";
+    for (const m of this.ceilingSpots) {
+      m.emissive.set(spotCol);
+      m.emissiveIntensity = spotEmissive;
+    }
+
+    const panelEmissive = mode === "bright" ? 1.65 : (mode === "dim" ? 0.42 : 0.0);
+    const panelCol = mode === "dim" ? "#ffc882" : "#fffdf5";
+    for (const pm of this.ledPanelMeshes) {
+      pm.emissive.set(panelCol);
+      pm.emissiveIntensity = panelEmissive;
+    }
+    for (const pl of this.ledPanelLights) {
+      pl.intensity = mode === "bright" ? 1.05 : (mode === "dim" ? 0.35 : 0.0);
+      pl.color.set(panelCol);
+    }
+  }
+
+  _buildGardenBackdrop() {
+    // Subtle ground surround + timber deck + actual South Garden Boundary Wall at z = 5.30m
+    const lawn = new THREE.Mesh(
+      new THREE.PlaneGeometry(36, 36),
+      new THREE.MeshStandardMaterial({ color: "#3d5438", roughness: 0.95 })
+    );
+    lawn.rotation.x = -Math.PI / 2;
+    lawn.position.set(6, -0.14, 2.5);
+    lawn.receiveShadow = true;
+    this.envGroup.add(lawn);
+
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(3.35, 0.1, 5.05),
+      new THREE.MeshStandardMaterial({ map: makeSandstoneTexture(), roughness: 0.88 })
+    );
+    deck.position.set(7.22, -0.07, 2.75);
+    deck.receiveShadow = true;
+    this.envGroup.add(deck);
+
+    // South Garden Boundary Wall (from 1:100 site plan at y = 5.30m)
+    const gardenWall = new THREE.Mesh(
+      new THREE.BoxGeometry(4.2, 1.85, 0.22),
+      new THREE.MeshStandardMaterial({ color: "#6e655c", roughness: 0.9 })
+    );
+    gardenWall.position.set(7.5, 0.82, 5.36);
+    gardenWall.castShadow = true;
+    gardenWall.receiveShadow = true;
+    this.envGroup.add(gardenWall);
+  }
+
+  resize() {
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    if (!w || !h) return;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h);
+  }
+
+  _initEvents() {
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = null;
+
+    this.renderer.domElement.addEventListener("pointerdown", (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+
+    this.renderer.domElement.addEventListener("pointerup", (e) => {
+      if (!downPos) return;
+      const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      downPos = null;
+      if (dist > 6) return; // was an orbit drag
+
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, this.camera);
+      const hits = raycaster.intersectObjects(this.itemsGroup.children, true);
+      if (hits.length > 0) {
+        let obj = hits[0].object;
+        while (obj && !obj.userData.itemId) obj = obj.parent;
+        if (obj?.userData.itemId) {
+          this.setSelected(obj.userData.itemId);
+          this.cb.onSelect?.(obj.userData.itemId);
+          return;
+        }
+      }
+      this.setSelected(null);
+      this.cb.onSelect?.(null);
+    });
+  }
+
+  setData(data) {
+    this.data = data;
+    this._rebuildRoom();
+    this._rebuildItems();
+    this._updateSelectionHighlight();
+  }
+
+  setOption(key, val) {
+    this.options[key] = val;
+    if (key === "showGrid") this.gridHelper.visible = val;
+    if (key === "showWallCabs") {
+      for (const [, grp] of this.itemMeshes) {
+        if (grp.userData.category === "wall_cabinet") {
+          grp.visible = val;
+        }
+      }
+    }
+    if (key === "showExtras") {
+      for (const [, grp] of this.itemMeshes) {
+        if (grp.userData.isExtra) grp.visible = val;
+      }
+    }
+    if (key === "sunOn" || key === "lightMode") {
+      this._applyLighting();
+    }
+    if (key === "cutawayWalls" && !val) {
+      for (const wg of this.wallGroups) wg.upperGroup.visible = true;
+    }
+  }
+
+  setSelected(id) {
+    this.selectedId = id;
+    this._updateSelectionHighlight();
+  }
+
+  updateItemTransform(item) {
+    const grp = this.itemMeshes.get(item.id);
+    if (!grp) return;
+    grp.position.set(item.cx, item.z || 0, item.cy);
+    grp.rotation.y = -THREE.MathUtils.degToRad(item.rot || 0);
+    this._updateSelectionHighlight();
+  }
+
+  setCameraPreset(preset) {
+    const H = 1.62;
+    if (preset === "orbit") {
+      this.camera.position.set(5.8, 6.4, -1.4);
+      this.controls.target.set(2.85, 0.85, 2.25);
+    } else if (preset === "entry") {
+      this.options.cutawayWalls = false;
+      this.camera.position.set(1.35, H, 0.55);
+      this.controls.target.set(4.1, 1.15, 2.35);
+    } else if (preset === "patio") {
+      this.options.cutawayWalls = false;
+      this.camera.position.set(5.05, H, 1.95);
+      this.controls.target.set(1.25, 1.1, 2.55);
+    } else if (preset === "cook") {
+      this.options.cutawayWalls = false;
+      this.camera.position.set(1.15, H, 2.65);
+      this.controls.target.set(4.3, 1.15, 1.95);
+    } else if (preset === "top") {
+      this.camera.position.set(2.7, 8.8, 2.25);
+      this.controls.target.set(2.7, 0.0, 2.05);
+    }
+    this.controls.update();
+    if (!this.options.cutawayWalls) {
+      for (const wg of this.wallGroups) wg.upperGroup.visible = true;
+    }
+  }
+
+  _clearGroup(grp) {
+    while (grp.children.length > 0) {
+      const child = grp.children[0];
+      grp.remove(child);
+      child.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose());
+          else o.material.dispose();
+        }
+      });
+    }
+  }
+
+  _activeRoom() {
+    const v = this.data?.variants?.[this.data?.activeVariant];
+    return v?.room || this.data?.room;
+  }
+
+  _rebuildRoom() {
+    this._clearGroup(this.roomGroup);
+    this.wallGroups = [];
+
+    const variant = this.data?.variants?.[this.data?.activeVariant];
+    const pal = variant?.palette || {};
+    const room = this._activeRoom();
+    const poly = room.polygon;
+    const H = this.data.meta?.ceilingHeight || 2.70;
+    const wallT = (room.wallThickness || 0.24) * 0.72;
+    const wallColor = pal.wallColor || this.data.meta?.wallColor || "#e7e8cf";
+
+    // Compute room center
+    const xs = poly.map((p) => p[0]);
+    const ys = poly.map((p) => p[1]);
+    this.roomCenter.set(
+      (Math.min(...xs) + Math.max(...xs)) / 2,
+      H * 0.42,
+      (Math.min(...ys) + Math.max(...ys)) / 2
+    );
+
+    // Floor shape in (x, -y) plane so rotateX(-PI/2) maps shape (x, y_shape) -> world (x, 0, -y_shape) = (x, 0, y)!
+    const shape = new THREE.Shape();
+    poly.forEach(([x, y], i) => {
+      if (i === 0) shape.moveTo(x, -y);
+      else shape.lineTo(x, -y);
+    });
+    shape.closePath();
+
+    const floorGeo = new THREE.ShapeGeometry(shape);
+    const fCol = pal.floorColor || this.data.meta?.floorColor || "#36383b";
+    const groutCol = pal.groutColor || "#242629";
+    const tileTex = makeTileTexture(fCol, groutCol);
+    const tileSize = pal.floorTileSize || this.data.meta?.floorTileSize || 0.45;
+    tileTex.repeat.set(1 / tileSize, 1 / tileSize);
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: tileTex,
+      roughness: 0.74,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.y = 0.0;
+    floorMesh.receiveShadow = true;
+    this.roomGroup.add(floorMesh);
+
+    // Subtle sub-floor slab thickness
+    const slabGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false });
+    const slabMesh = new THREE.Mesh(slabGeo, new THREE.MeshStandardMaterial({ color: "#2b3036", roughness: 0.9 }));
+    slabMesh.rotation.x = Math.PI / 2;
+    slabMesh.position.y = -0.002;
+    this.roomGroup.add(slabMesh);
+
+    // Wall materials (supports per-direction accent wall colors!)
+    const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.88 });
+    const wallMatN = pal.wallNorth ? new THREE.MeshStandardMaterial({ color: pal.wallNorth, roughness: 0.86 }) : wallMat;
+    const wallMatS = pal.wallSouth ? new THREE.MeshStandardMaterial({ color: pal.wallSouth, roughness: 0.86 }) : wallMat;
+    const wallMatW = pal.wallWest ? new THREE.MeshStandardMaterial({ color: pal.wallWest, roughness: 0.86 }) : wallMat;
+    const stubMat = new THREE.MeshStandardMaterial({ color: "#64748b", roughness: 0.85 });
+    const skirtMat = new THREE.MeshStandardMaterial({ color: pal.skirtingColor || "#3d4044", roughness: 0.72 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.35 });
+    const glassMat = new THREE.MeshPhysicalMaterial({
+      color: "#a8d8f0",
+      transparent: true,
+      opacity: 0.28,
+      roughness: 0.08,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+    });
+    const stainedGlassMat = new THREE.MeshStandardMaterial({
+      map: makeStainedGlassTexture(),
+      emissive: "#60a5fa",
+      emissiveMap: makeStainedGlassTexture(),
+      emissiveIntensity: 0.35,
+      roughness: 0.2,
+      side: THREE.DoubleSide,
+    });
+
+    const openings = room.openings || [];
+
+    // Build each wall edge
+    for (let i = 0; i < poly.length; i++) {
+      const [x1, y1] = poly[i];
+      const [x2, y2] = poly[(i + 1) % poly.length];
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const L = Math.hypot(dx, dy);
+      if (L < 0.005) continue;
+
+      const ux = dx / L;
+      const uy = dy / L;
+      // Outward normal for clockwise polygon in (x, y)
+      const nx = uy;
+      const ny = -ux;
+      const angleY = -Math.atan2(dy, dx);
+
+      // Find openings collinear with this edge
+      const edgeOpenings = [];
+      for (const op of openings) {
+        // Distance of op endpoints to line
+        const d1 = Math.abs((op.x1 - x1) * nx + (op.y1 - y1) * ny);
+        const d2 = Math.abs((op.x2 - x1) * nx + (op.y2 - y1) * ny);
+        if (d1 < 0.04 && d2 < 0.04) {
+          let t1 = (op.x1 - x1) * ux + (op.y1 - y1) * uy;
+          let t2 = (op.x2 - x1) * ux + (op.y2 - y1) * uy;
+          if (t1 > t2) [t1, t2] = [t2, t1];
+          t1 = Math.max(0, t1);
+          t2 = Math.min(L, t2);
+          if (t2 - t1 > 0.05) {
+            edgeOpenings.push({ t1, t2, op });
+          }
+        }
+      }
+      edgeOpenings.sort((a, b) => a.t1 - b.t1);
+
+      const wallRoot = new THREE.Group();
+      const upperGroup = new THREE.Group();
+      const stubGroup = new THREE.Group();
+      wallRoot.add(stubGroup, upperGroup);
+
+      const addWallBlock = (tStart, tEnd, yBot, yTop, targetGroup, mat = null, thick = wallT) => {
+        const segLen = tEnd - tStart;
+        const segH = yTop - yBot;
+        if (segLen < 0.004 || segH < 0.004) return;
+        const midT = (tStart + tEnd) / 2;
+        const resolvedMat = mat || (ny < -0.5 ? wallMatN : (ny > 0.5 ? wallMatS : (nx < -0.5 ? wallMatW : wallMat)));
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.006, segH, thick), resolvedMat);
+        // Position shifted outward by thick/2 so inner face sits cleanly on polygon edge
+        const cx = x1 + ux * midT + nx * (thick / 2);
+        const cz = y1 + uy * midT + ny * (thick / 2);
+        mesh.position.set(cx, (yBot + yTop) / 2, cz);
+        mesh.rotation.y = angleY;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        targetGroup.add(mesh);
+      };
+
+      // Low 10cm architectural stub (always visible even in cutaway!)
+      let cursor = 0;
+      for (const { t1, t2, op } of edgeOpenings) {
+        if (t1 > cursor + 0.005) {
+          addWallBlock(cursor, t1, 0, 0.1, stubGroup, stubMat);
+          addWallBlock(cursor, t1, 0.1, H, upperGroup, null);
+          // Skirting board on interior face
+          addWallBlock(cursor, t1, 0, 0.11, upperGroup, skirtMat, 0.018);
+        }
+
+        const sill = op.sillHeight || 0;
+        const opTop = Math.min(H, sill + (op.height || 2.05));
+        if (sill > 0.02) {
+          addWallBlock(t1, t2, 0, Math.min(0.1, sill), stubGroup, stubMat);
+          addWallBlock(t1, t2, Math.min(0.1, sill), sill, upperGroup, null);
+          addWallBlock(t1, t2, 0, 0.11, upperGroup, skirtMat, 0.018);
+        }
+        if (opTop < H - 0.01) {
+          addWallBlock(t1, t2, opTop, H, upperGroup, null);
+        }
+
+        // Frame & glazing inside opening
+        const midT = (t1 + t2) / 2;
+        const opW = t2 - t1;
+        const opH = opTop - sill;
+        const frameGroup = new THREE.Group();
+        frameGroup.position.set(
+          x1 + ux * midT + nx * (wallT * 0.45),
+          sill + opH / 2,
+          y1 + uy * midT + ny * (wallT * 0.45)
+        );
+        frameGroup.rotation.y = angleY;
+
+        const isMinimal = op.type === "minimal_slider" || op.thinFrame;
+        const ft = isMinimal ? 0.022 : 0.055; // ultra-discrete 22mm frame for minimal glass / thin-frame doors
+        const fd = isMinimal ? 0.045 : wallT * 0.65;
+        const activeFrameMat = (op.type === "bifold_door" || op.type === "sliding_glass" || isMinimal)
+          ? new THREE.MeshStandardMaterial({ color: "#262c33", roughness: 0.35, metalness: 0.4 })
+          : frameMat;
+        // Top, bottom, left, right frame bars
+        const topBar = new THREE.Mesh(new THREE.BoxGeometry(opW, ft, fd), activeFrameMat);
+        topBar.position.y = opH / 2 - ft / 2;
+        const botBar = new THREE.Mesh(new THREE.BoxGeometry(opW, ft * 0.5, fd), activeFrameMat);
+        botBar.position.y = -opH / 2 + ft * 0.25;
+        frameGroup.add(topBar, botBar);
+
+        if (op.type === "minimal_slider") {
+          // Architectural 2-panel minimal-frame maximum-glass slider (22mm ultra-slim center interlock!)
+          const leftBar = new THREE.Mesh(new THREE.BoxGeometry(ft, opH, fd), activeFrameMat);
+          leftBar.position.x = -opW / 2 + ft / 2;
+          const rightBar = new THREE.Mesh(new THREE.BoxGeometry(ft, opH, fd), activeFrameMat);
+          rightBar.position.x = opW / 2 - ft / 2;
+          const centerInterlock = new THREE.Mesh(new THREE.BoxGeometry(0.022, opH, fd * 0.85), activeFrameMat);
+          const glass = new THREE.Mesh(new THREE.PlaneGeometry(opW - ft * 1.4, opH - ft * 1.2), glassMat);
+          frameGroup.add(leftBar, rightBar, centerInterlock, glass);
+        } else if (op.type === "sliding_glass") {
+          // Architectural openable-corner sliding glass: sleek track + stacked open glass leaves
+          const openFrac = op.openFraction ?? 0.52;
+          const closedW = opW * (1 - openFrac);
+          const panelX = opW / 2 - closedW / 2;
+          // Outer post only at closed end (so the openable corner stays completely post-free!)
+          const closedPost = new THREE.Mesh(new THREE.BoxGeometry(ft, opH, fd), activeFrameMat);
+          closedPost.position.x = opW / 2 - ft / 2;
+          const leadStile = new THREE.Mesh(new THREE.BoxGeometry(0.045, opH, fd * 0.55), activeFrameMat);
+          leadStile.position.x = panelX - closedW / 2 + 0.022;
+          const glass = new THREE.Mesh(new THREE.PlaneGeometry(Math.max(0.1, closedW - 0.06), opH - ft * 1.4), glassMat);
+          glass.position.x = panelX;
+          frameGroup.add(closedPost, leadStile, glass);
+        } else {
+          const leftBar = new THREE.Mesh(new THREE.BoxGeometry(ft, opH, fd), activeFrameMat);
+          leftBar.position.x = -opW / 2 + ft / 2;
+          const rightBar = new THREE.Mesh(new THREE.BoxGeometry(ft, opH, fd), activeFrameMat);
+          rightBar.position.x = opW / 2 - ft / 2;
+          frameGroup.add(leftBar, rightBar);
+        }
+
+        if (op.type === "minimal_slider" || op.type === "sliding_glass") {
+          // already built above
+        } else if (op.type === "pocket_door") {
+          const glass = new THREE.Mesh(new THREE.PlaneGeometry((opW - ft * 1.5) * 0.48, opH - ft * 1.5), glassMat);
+          glass.position.x = -opW * 0.24;
+          frameGroup.add(glass);
+        } else if (op.type === "bifold_door") {
+          // 4 slim bi-fold mullions + large openable glass panes
+          const panels = op.panels || 4;
+          for (let p = 1; p < panels; p++) {
+            const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.042, opH - ft, fd * 0.7), activeFrameMat);
+            mullion.position.x = -opW / 2 + (p / panels) * opW;
+            frameGroup.add(mullion);
+          }
+          const glass = new THREE.Mesh(new THREE.PlaneGeometry(opW - ft * 1.5, opH - ft * 1.5), glassMat);
+          frameGroup.add(glass);
+        } else if (op.type === "window" || op.glazed) {
+          const mat = op.stainedGlass ? stainedGlassMat : glassMat;
+          const glass = new THREE.Mesh(new THREE.PlaneGeometry(opW - ft * 1.8, opH - ft * 1.8), mat);
+          frameGroup.add(glass);
+        }
+        // Subtle door handle for doors
+        if (op.type === "door" || op.type === "patio_door") {
+          const handle = new THREE.Mesh(
+            new THREE.BoxGeometry(0.11, 0.025, fd + 0.07),
+            new THREE.MeshStandardMaterial({ color: "#cbd5e1", metalness: 0.7, roughness: 0.25 })
+          );
+          handle.position.set(opW / 2 - 0.12, -opH / 2 + 1.0, 0);
+          frameGroup.add(handle);
+        }
+
+        upperGroup.add(frameGroup);
+        cursor = t2;
+      }
+
+      if (cursor < L - 0.005) {
+        addWallBlock(cursor, L, 0, 0.1, stubGroup, stubMat);
+        addWallBlock(cursor, L, 0.1, H, upperGroup, null);
+        addWallBlock(cursor, L, 0, 0.11, upperGroup, skirtMat, 0.018);
+      }
+
+      this.roomGroup.add(wallRoot);
+      this.wallGroups.push({
+        upperGroup,
+        normal: new THREE.Vector3(nx, 0, ny),
+        mid: new THREE.Vector3((x1 + x2) / 2, H / 2, (y1 + y2) / 2),
+        length: L,
+      });
+    }
+  }
+
+  _rebuildItems() {
+    this._clearGroup(this.itemsGroup);
+    this.itemMeshes.clear();
+    this.ledPanelMeshes = [];
+    this.ledPanelLights = [];
+
+    const variant = this.data?.variants?.[this.data.activeVariant];
+    if (!variant) return;
+
+    for (const item of variant.items) {
+      const grp = this._buildItemMesh(item);
+      grp.position.set(item.cx, item.z || 0, item.cy);
+      grp.rotation.y = -THREE.MathUtils.degToRad(item.rot || 0);
+      grp.userData.itemId = item.id;
+      grp.userData.category = item.category;
+      grp.userData.isExtra = !!item.isExtra;
+      if (item.category === "wall_cabinet") {
+        grp.visible = this.options.showWallCabs;
+      }
+      if (item.isExtra) {
+        grp.visible = this.options.showExtras;
+      }
+      this.itemsGroup.add(grp);
+      this.itemMeshes.set(item.id, grp);
+    }
+    this._applyLighting();
+  }
+
+  _buildItemMesh(item) {
+    const g = new THREE.Group();
+    const { w, d, h } = item;
+    const baseColor = item.color || "#a87749";
+    const wtColor = item.worktopColor || "#1d1f21";
+
+    const bodyMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.58, metalness: 0.05 });
+    const darkTrimMat = new THREE.MeshStandardMaterial({ color: "#22262b", roughness: 0.7 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: "#cfd6de", roughness: 0.28, metalness: 0.78 });
+    const worktopMat = new THREE.MeshStandardMaterial({ color: wtColor, roughness: 0.25, metalness: 0.08 });
+
+    const addBox = (bw, bh, bd, x, y, z, mat) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      g.add(m);
+      return m;
+    };
+
+    // Helper: cabinet fronts along -Z face (local front)
+    // Supports handleless push-open mixed drawers & doors on base cabinets, and LOW handles on wall cabinets!
+    const addCabinetFronts = (yBot, yTop, countOverride = null, opts = {}) => {
+      const isWallCab = item.category === "wall_cabinet";
+      const pushOpen = item.pushOpen || (item.category === "base_cabinet" && item.pushOpen !== false && this.data?.activeVariant !== "existing");
+      const frontStyle = opts.frontStyle || item.frontStyle || (item.category === "base_cabinet" ? "doors" : "doors");
+      const count = countOverride || Math.max(1, Math.round(w / 0.55));
+      const panelW = (w - 0.02) / count;
+      const panelH = yTop - yBot;
+      const doorMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(baseColor).multiplyScalar(0.95),
+        roughness: 0.5,
+      });
+
+      if (frontStyle === "drawers") {
+        // 3-tier handleless push-open drawer bank (shallow cutlery top + 2 deep pan drawers)
+        const tiers = [0.22, 0.39, 0.39];
+        let curY = yBot;
+        for (const frac of tiers) {
+          const dh = panelH * frac;
+          addBox(w - 0.018, dh - 0.014, 0.02, 0, curY + dh / 2, -d / 2 - 0.008, doorMat);
+          curY += dh;
+        }
+        return;
+      }
+
+      for (let i = 0; i < count; i++) {
+        const px = -w / 2 + 0.01 + panelW * (i + 0.5);
+        addBox(panelW - 0.014, panelH - 0.014, 0.02, px, (yBot + yTop) / 2, -d / 2 - 0.008, doorMat);
+        if (!pushOpen) {
+          // Wall cabinets get LOW bottom-edge pull handles (never absurdly high at ceiling!); base/tall get ergonomic height
+          const hy = isWallCab ? yBot + 0.065 : (yTop > 1.5 ? yBot + 0.95 : yTop - 0.09);
+          addBox(0.10, 0.013, 0.022, px, hy, -d / 2 - 0.022, metalMat);
+        }
+      }
+    };
+
+    if (item.subType === "light_switch_4gang") {
+      // Sleek brushed-brass 4-gang rocker/toggle light switch on NW alcove wall
+      const brassMat = new THREE.MeshStandardMaterial({ color: "#c9a86a", roughness: 0.25, metalness: 0.82 });
+      const togMat = new THREE.MeshStandardMaterial({ color: "#2b2520", roughness: 0.4, metalness: 0.5 });
+      addBox(0.15, 0.088, 0.012, 0, 0, 0, brassMat);
+      for (let i = 0; i < 4; i++) {
+        const sx = -0.048 + i * 0.032;
+        addBox(0.012, 0.028, 0.018, sx, 0, -0.006, togMat);
+      }
+      return g;
+    }
+
+    if (item.subType === "led_panel") {
+      // Large architectural diffused LED wall panel light on North wall (responds live to Bright / Dim / Off!)
+      const frameM = new THREE.MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.3, metalness: 0.7 });
+      const panelMat = new THREE.MeshStandardMaterial({
+        color: "#ffffff", emissive: "#fffdf5", emissiveIntensity: 1.5, roughness: 0.2,
+      });
+      addBox(w + 0.04, h + 0.04, 0.025, 0, 0, 0.012, frameM);
+      addBox(w, h, 0.014, 0, 0, -0.004, panelMat);
+      this.ledPanelMeshes.push(panelMat);
+      const wash = new THREE.PointLight("#fffdf5", 0.9, 6.5, 1.5);
+      wash.position.set(0, 0, -0.35);
+      g.add(wash);
+      this.ledPanelLights.push(wash);
+      return g;
+    }
+
+    if (item.subType === "step_ladder") {
+      // Stylish bougie folded oak & brushed-brass architectural step-ladder mounted on North wall rail
+      const oakM = new THREE.MeshStandardMaterial({ color: "#9c7349", roughness: 0.45 });
+      const brassM = new THREE.MeshStandardMaterial({ color: "#d4af63", roughness: 0.25, metalness: 0.85 });
+      // Brass hanging peg rail
+      addBox(w + 0.14, 0.03, 0.04, 0, h - 0.06, 0.02, brassM);
+      // Slim folded oak stiles + 4 brass/oak treads
+      addBox(0.036, h, 0.06, -w / 2 + 0.03, h / 2, 0, oakM);
+      addBox(0.036, h, 0.06, w / 2 - 0.03, h / 2, 0, oakM);
+      for (let i = 0; i < 4; i++) {
+        const sy = 0.24 + i * ((h - 0.42) / 3);
+        addBox(w - 0.06, 0.028, 0.075, 0, sy, -0.01, i % 2 === 0 ? oakM : brassM);
+      }
+      return g;
+    }
+
+    if (item.subType === "glass_shelving") {
+      // 20cm deep glass-fronted illuminated glassware cabinet in SW corner (fills 220mm pier cleanly!)
+      const frameM = new THREE.MeshStandardMaterial({ color: "#2b2e33", roughness: 0.35, metalness: 0.5 });
+      const backM = new THREE.MeshStandardMaterial({ color: baseColor || "#e8e3d9", roughness: 0.65 });
+      const glassM = new THREE.MeshPhysicalMaterial({ color: "#d8eef8", transparent: true, opacity: 0.26, roughness: 0.08, side: THREE.DoubleSide });
+      const crystalM = new THREE.MeshPhysicalMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, roughness: 0.06, metalness: 0.1 });
+      // Carcass & shelves
+      addBox(w, h, 0.018, 0, h / 2, d / 2 - 0.01, backM);
+      addBox(0.02, h, d, -w / 2 + 0.01, h / 2, 0, frameM);
+      addBox(0.02, h, d, w / 2 - 0.01, h / 2, 0, frameM);
+      addBox(w, 0.022, d, 0, 0.011, 0, frameM);
+      addBox(w, 0.022, d, 0, h - 0.011, 0, frameM);
+      for (let s = 1; s <= 3; s++) {
+        const sy = (s / 4) * h;
+        addBox(w - 0.04, 0.014, d - 0.03, 0, sy, 0.005, frameM);
+        // Silhouetted wine glasses on each shelf
+        for (let gx = -w * 0.32; gx <= w * 0.32; gx += 0.16) {
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.022, 0.12, 10), crystalM);
+          cup.position.set(gx, sy + 0.075, 0);
+          g.add(cup);
+        }
+      }
+      // Slim-frame glass front door
+      const doorGlass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.04, h - 0.04), glassM);
+      doorGlass.position.set(0, h / 2, -d / 2 + 0.006);
+      g.add(doorGlass);
+      return g;
+    }
+
+    if (item.subType === "integrated_bin") {
+      // Handleless push-open integrated pull-out bin — rendered PARTLY OPEN (220mm ajar) with visible bin & liner bag!
+      const plinth = 0.12;
+      const wtThick = 0.038;
+      const bodyH = h - plinth - wtThick;
+      addBox(w - 0.02, plinth, d - 0.06, 0, plinth / 2, 0.025, darkTrimMat);
+      addBox(w, bodyH, d, 0, plinth + bodyH / 2, 0, bodyMat);
+      addBox(w + 0.02, wtThick, d + 0.025, 0, h - wtThick / 2, -0.008, worktopMat);
+      // Pulled-out drawer front + side rails (slid 230mm forward along -Z)
+      const pullZ = -d / 2 - 0.23;
+      const doorMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(baseColor).multiplyScalar(0.95), roughness: 0.5 });
+      addBox(w - 0.016, bodyH - 0.014, 0.022, 0, plinth + bodyH / 2, pullZ, doorMat);
+      addBox(0.015, 0.22, 0.24, -w / 2 + 0.03, plinth + 0.22, pullZ + 0.12, metalMat);
+      addBox(0.015, 0.22, 0.24, w / 2 - 0.03, plinth + 0.22, pullZ + 0.12, metalMat);
+      // Inner charcoal bin caddy + visible folded white bin-liner bag!
+      const binMat = new THREE.MeshStandardMaterial({ color: "#2d333b", roughness: 0.7 });
+      const bagMat = new THREE.MeshStandardMaterial({ color: "#f1f5f9", roughness: 0.45 });
+      addBox(w - 0.10, 0.48, 0.22, 0, plinth + 0.26, pullZ + 0.13, binMat);
+      addBox(w - 0.08, 0.075, 0.24, 0, plinth + 0.49, pullZ + 0.13, bagMat);
+      return g;
+    }
+
+    if (item.subType === "combi_oven_base") {
+      // Built-in Combi-Microwave Oven under worktop + warming drawer below
+      const plinth = 0.12;
+      const wtThick = 0.038;
+      addBox(w - 0.02, plinth, d - 0.06, 0, plinth / 2, 0.025, darkTrimMat);
+      addBox(w, h - plinth - wtThick, d, 0, plinth + (h - plinth - wtThick) / 2, 0, bodyMat);
+      addBox(w + 0.02, wtThick, d + 0.025, 0, h - wtThick / 2, -0.008, worktopMat);
+      const glassDoorMat = new THREE.MeshStandardMaterial({ color: "#14171c", roughness: 0.12, metalness: 0.45 });
+      addBox(w - 0.03, 0.44, 0.024, 0, 0.58, -d / 2 - 0.008, metalMat);
+      addBox(w - 0.09, 0.34, 0.02, 0, 0.57, -d / 2 - 0.018, glassDoorMat);
+      addBox(w - 0.14, 0.018, 0.03, 0, 0.74, -d / 2 - 0.032, metalMat);
+      // Warming drawer below
+      addBox(w - 0.03, 0.18, 0.022, 0, 0.24, -d / 2 - 0.008, glassDoorMat);
+      return g;
+    }
+
+    if (item.subType === "kettle") {
+      const kMat = new THREE.MeshStandardMaterial({ color: "#d5dce3", roughness: 0.22, metalness: 0.85 });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.095, 0.21, 18), kMat);
+      body.position.y = 0.105;
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.01, 8, 16, Math.PI), darkTrimMat);
+      handle.position.set(0.085, 0.11, 0);
+      handle.rotation.z = -Math.PI / 2;
+      g.add(body, handle);
+      return g;
+    }
+
+    if (item.subType === "toaster") {
+      const tMat = new THREE.MeshStandardMaterial({ color: "#cfd6de", roughness: 0.22, metalness: 0.85 });
+      addBox(0.28, 0.19, 0.20, 0, 0.095, 0, tMat);
+      addBox(0.20, 0.012, 0.025, 0, 0.192, -0.04, darkTrimMat);
+      addBox(0.20, 0.012, 0.025, 0, 0.192, 0.04, darkTrimMat);
+      return g;
+    }
+
+    if (item.subType === "cutting_board") {
+      const woodM = new THREE.MeshStandardMaterial({ color: "#c49158", roughness: 0.55 });
+      addBox(w, 0.036, d, 0, 0.018, 0, woodM);
+      // Chef's knife resting on board
+      addBox(0.22, 0.006, 0.035, 0.02, 0.04, 0.02, metalMat);
+      addBox(0.11, 0.016, 0.022, -0.14, 0.044, 0.02, darkTrimMat);
+      return g;
+    }
+
+    if (item.subType === "place_setting") {
+      // Ceramic dinner plate + folded linen napkin + knife/fork/spoon + wine glass
+      const plateM = new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.22 });
+      const napM = new THREE.MeshStandardMaterial({ color: baseColor || "#d6d3cd", roughness: 0.85 });
+      const wineGlassM = new THREE.MeshPhysicalMaterial({ color: "#e0f2fe", transparent: true, opacity: 0.45, roughness: 0.06 });
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.10, 0.016, 20), plateM);
+      plate.position.set(0, 0.008, 0.02);
+      g.add(plate);
+      addBox(0.075, 0.012, 0.19, -0.19, 0.006, 0.02, napM);
+      // Cutlery
+      addBox(0.012, 0.005, 0.18, -0.145, 0.004, 0.02, metalMat);
+      addBox(0.012, 0.005, 0.19, 0.15, 0.004, 0.02, metalMat);
+      addBox(0.014, 0.005, 0.17, 0.185, 0.004, 0.03, metalMat);
+      // Stemmed wine glass
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.028, 0.09, 10), wineGlassM);
+      stem.position.set(0.13, 0.045, -0.12);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.02, 0.085, 14), wineGlassM);
+      bowl.position.set(0.13, 0.13, -0.12);
+      g.add(stem, bowl);
+      return g;
+    }
+
+    if (item.subType === "socket_double" || item.subType === "socket_usbc") {
+      // Discrete low-profile brushed-steel UK 13A switched double socket (+ optional USB-C ports)
+      const isUsb = item.subType === "socket_usbc";
+      const plateMat = new THREE.MeshStandardMaterial({ color: "#cfd6de", roughness: 0.22, metalness: 0.8 });
+      const pinMat = new THREE.MeshStandardMaterial({ color: "#1e242b", roughness: 0.6 });
+      const swMat = new THREE.MeshStandardMaterial({ color: "#e2e8f0", roughness: 0.3, metalness: 0.5 });
+      addBox(0.146, 0.086, 0.012, 0, 0, 0, plateMat);
+      // Left & right UK 3-pin outlets + tiny rocker switches
+      for (const sx of [-0.038, 0.038]) {
+        // 3-pin triangle
+        addBox(0.008, 0.012, 0.014, sx, 0.012, -0.002, pinMat);
+        addBox(0.012, 0.007, 0.014, sx - 0.012, -0.008, -0.002, pinMat);
+        addBox(0.012, 0.007, 0.014, sx + 0.012, -0.008, -0.002, pinMat);
+        // Rocker switch beside each outlet
+        addBox(0.01, 0.02, 0.016, sx + (sx < 0 ? 0.024 : -0.024), 0.004, -0.003, swMat);
+      }
+      if (isUsb) {
+        // Subtle dual USB-C ports in center
+        addBox(0.01, 0.005, 0.014, 0, -0.02, -0.002, new THREE.MeshStandardMaterial({ color: "#3b82f6" }));
+        addBox(0.01, 0.005, 0.014, 0, -0.03, -0.002, new THREE.MeshStandardMaterial({ color: "#3b82f6" }));
+      }
+      return g;
+    }
+
+    if (item.subType === "induction_full") {
+      // Gaggenau-style frameless full-surface induction + real brushed-steel pro canopy (750mm above hob = z 1.65m, 550mm deep, slim chimney flue)
+      const glassMat = new THREE.MeshStandardMaterial({ color: "#12151a", roughness: 0.12, metalness: 0.35 });
+      const gridMat = new THREE.MeshStandardMaterial({ color: "#64748b", roughness: 0.4, metalness: 0.6 });
+      addBox(w, 0.018, d, 0, 0.009, 0, glassMat);
+      for (const gx of [-w * 0.28, 0, w * 0.28]) {
+        for (const gz of [-d * 0.22, d * 0.22]) {
+          addBox(0.06, 0.004, 0.008, gx, 0.02, gz, gridMat);
+          addBox(0.008, 0.004, 0.06, gx, 0.02, gz, gridMat);
+        }
+      }
+      if (item.hasCanopy) {
+        const ceilH = this.data?.meta?.ceilingHeight || 2.70;
+        const baseZ = item.z || 0.90;
+        const steelHood = new THREE.MeshStandardMaterial({ color: "#c9d0d6", roughness: 0.28, metalness: 0.78 });
+        const baffleMat = new THREE.MeshStandardMaterial({ color: "#8c96a0", roughness: 0.35, metalness: 0.85 });
+        const hoodBot = 1.65 - baseZ; // 750mm above worktop (real spec!)
+        const hoodH = 0.24;
+        const cw = item.canopyWidth || (w + 0.10);
+        const cd = 0.56;
+        // Lower capture canopy + visible underside baffle filter plate
+        addBox(cw, hoodH, cd, 0, hoodBot + hoodH / 2, 0.02, steelHood);
+        addBox(cw - 0.10, 0.02, cd - 0.10, 0, hoodBot + 0.008, 0.02, baffleMat);
+        // Slim vertical stainless chimney flue up to ceiling
+        const flueH = Math.max(0.3, ceilH - (1.65 + hoodH));
+        addBox(0.34, flueH, 0.28, 0, hoodBot + hoodH + flueH / 2, 0.14, steelHood);
+      }
+      return g;
+    }
+
+    if (item.subType === "wok_burner") {
+      // Dedicated high-BTU cast-iron wok burner + real deep 650mm commercial-domestic stainless baffle canopy (750mm above wok = z 1.65m!)
+      const baseMat = new THREE.MeshStandardMaterial({ color: "#1c2026", roughness: 0.35, metalness: 0.45 });
+      const ironMat = new THREE.MeshStandardMaterial({ color: "#272b30", roughness: 0.65, metalness: 0.55 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: "#d49b35", roughness: 0.3, metalness: 0.8 });
+      addBox(w, 0.024, d, 0, 0.012, 0, baseMat);
+      const rOuter = Math.min(w, d) * 0.36;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rOuter, 0.016, 10, 24), ironMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(0, 0.055, 0);
+      g.add(ring);
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(rOuter * 0.42, rOuter * 0.48, 0.035, 18), brassMat);
+      crown.position.set(0, 0.038, 0);
+      g.add(crown);
+      if (item.hasCanopy) {
+        const ceilH = this.data?.meta?.ceilingHeight || 2.70;
+        const baseZ = item.z || 0.90;
+        const steelHood = new THREE.MeshStandardMaterial({ color: "#c9d0d6", roughness: 0.28, metalness: 0.78 });
+        const baffleMat = new THREE.MeshStandardMaterial({ color: "#8c96a0", roughness: 0.35, metalness: 0.85 });
+        const hoodBot = 1.65 - baseZ; // 750mm optimal gas/wok capture height!
+        const hoodH = 0.28;
+        const cw = item.canopyWidth || 0.70; // +125mm overhang each side of 450mm wok!
+        const cd = 0.65; // deep 650mm wok plume capture!
+        addBox(cw, hoodH, cd, 0, hoodBot + hoodH / 2, 0.01, steelHood);
+        addBox(cw - 0.10, 0.025, cd - 0.10, 0, hoodBot + 0.01, 0.01, baffleMat);
+        const flueH = Math.max(0.3, ceilH - (1.65 + hoodH));
+        addBox(0.32, flueH, 0.28, 0, hoodBot + hoodH + flueH / 2, 0.17, steelHood);
+      }
+      return g;
+    }
+
+    if (item.subType === "ceiling_beam") {
+      // Structural RSJ downstand ceiling beam painted to match active variant wall color
+      const variant = this.data?.variants?.[this.data?.activeVariant];
+      const beamCol = variant?.palette?.wallColor || item.color || this.data?.meta?.wallColor || "#e7e8cf";
+      const beamMat = new THREE.MeshStandardMaterial({ color: beamCol, roughness: 0.86 });
+      addBox(w, h, d, 0, h / 2, 0, beamMat);
+      return g;
+    }
+
+    if (item.subType === "steel_column") {
+      // Round architectural dark-anthracite structural steel column inset from openable glass corner
+      const colMat = new THREE.MeshStandardMaterial({ color: baseColor || "#272b30", roughness: 0.38, metalness: 0.55 });
+      const radius = Math.max(w, d) / 2;
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, h, 24), colMat);
+      cyl.position.set(0, h / 2, 0);
+      cyl.castShadow = true;
+      cyl.receiveShadow = true;
+      g.add(cyl);
+      return g;
+    }
+
+    if (item.subType === "zinc_fascia") {
+      // Standing-seam dark zinc roof fascia band around the 1.5m full-height glass extension
+      const zincMat = new THREE.MeshStandardMaterial({ color: "#3d3a37", roughness: 0.42, metalness: 0.58 });
+      const seamMat = new THREE.MeshStandardMaterial({ color: "#252321", roughness: 0.45, metalness: 0.65 });
+      const bandT = 0.08;
+      // Three outer fascia faces (East +X, North -Z, South +Z)
+      addBox(bandT, h, d + bandT, w / 2, h / 2, 0, zincMat);
+      addBox(w + bandT, h, bandT, 0, h / 2, -d / 2, zincMat);
+      addBox(w + bandT, h, bandT, 0, h / 2, d / 2, zincMat);
+      // Standing-seam vertical ribs along East fascia
+      const seams = Math.max(4, Math.floor(d / 0.55));
+      for (let i = 0; i <= seams; i++) {
+        const sz = -d / 2 + (i / seams) * d;
+        addBox(0.025, h, 0.022, w / 2 + bandT / 2 + 0.008, h / 2, sz, seamMat);
+      }
+      return g;
+    }
+
+    if (item.subType === "grill_shelter") {
+      // Compact detached cantilevered outdoor grill shelter (2 rear posts only, NOT attached to house)
+      const frameMat = new THREE.MeshStandardMaterial({ color: "#272b30", roughness: 0.4, metalness: 0.55 });
+      const soffitMat = new THREE.MeshStandardMaterial({ color: "#7a583b", roughness: 0.7 });
+      addBox(w, 0.08, d, 0, h - 0.04, 0, frameMat);
+      addBox(w - 0.08, 0.02, d - 0.08, 0, h - 0.09, 0, soffitMat);
+      // 2 rear posts along +Z (back against garden wall) + slim cantilever brackets
+      for (const px of [-w / 2 + 0.08, w / 2 - 0.08]) {
+        addBox(0.065, h - 0.08, 0.065, px, (h - 0.08) / 2, d / 2 - 0.07, frameMat);
+        addBox(0.05, 0.05, d - 0.12, px, h - 0.11, 0, frameMat);
+      }
+      return g;
+    }
+
+    if (item.subType === "sliding_top") {
+      // Thick solid smoked-walnut sliding/transforming table slab + waterfall end leg
+      const woodMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.42, metalness: 0.05 });
+      const railMat = new THREE.MeshStandardMaterial({ color: "#2b2f36", roughness: 0.3, metalness: 0.7 });
+      const slabT = 0.065;
+      addBox(w, slabT, d, 0, h - slabT / 2, 0, woodMat);
+      // Waterfall support panel on East (+X) end so extended leaf is structurally supported
+      addBox(0.065, h - slabT, d - 0.08, w / 2 - 0.035, (h - slabT) / 2, 0, woodMat);
+      // Concealed bronze linear track rails
+      addBox(w * 0.6, 0.018, 0.03, -w * 0.18, h - slabT - 0.01, -d * 0.35, railMat);
+      addBox(w * 0.6, 0.018, 0.03, -w * 0.18, h - slabT - 0.01, d * 0.35, railMat);
+      return g;
+    }
+
+    if (item.subType === "trolley") {
+      // Locking stainless steel Gastronorm chef's prep trolley
+      const steel = new THREE.MeshStandardMaterial({ color: "#cfd6de", roughness: 0.25, metalness: 0.82 });
+      const wheelMat = new THREE.MeshStandardMaterial({ color: "#1f242a", roughness: 0.6 });
+      for (const sy of [0.16, 0.52, h - 0.02]) {
+        addBox(w, 0.03, d, 0, sy, 0, steel);
+      }
+      const ux = w / 2 - 0.03;
+      const uz = d / 2 - 0.03;
+      for (const [x, z] of [[-ux, -uz], [ux, -uz], [-ux, uz], [ux, uz]]) {
+        addBox(0.028, h - 0.08, 0.028, x, (h + 0.06) / 2, z, steel);
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.028, 14), wheelMat);
+        wh.rotation.z = Math.PI / 2;
+        wh.position.set(x, 0.045, z);
+        g.add(wh);
+      }
+      return g;
+    }
+
+    if (item.subType === "deck_canopy") {
+      // Permanent all-weather architectural outdoor deck roof canopy (posts + insulated roof + glass wind screen)
+      const postMat = new THREE.MeshStandardMaterial({ color: "#262c33", roughness: 0.4, metalness: 0.45 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: "#2f363e", roughness: 0.65, metalness: 0.2 });
+      const soffitMat = new THREE.MeshStandardMaterial({ color: "#a57c52", roughness: 0.72 });
+      const windGlass = new THREE.MeshPhysicalMaterial({
+        color: "#b7dff5", transparent: true, opacity: 0.22, roughness: 0.1, side: THREE.DoubleSide,
+      });
+      const roofThick = 0.14;
+      // Overhead roof slab & warm timber soffit
+      addBox(w, roofThick, d, 0, h - roofThick / 2, 0, roofMat);
+      addBox(w - 0.12, 0.02, d - 0.12, 0, h - roofThick - 0.01, 0, soffitMat);
+      // 4 slim steel posts
+      const px = w / 2 - 0.06;
+      const pz = d / 2 - 0.06;
+      for (const [x, z] of [[-px, -pz], [px, -pz], [-px, pz], [px, pz]]) {
+        addBox(0.08, h - roofThick, 0.08, x, (h - roofThick) / 2, z, postMat);
+      }
+      // Side weather wind-screen glass on South (+Z) and North (-Z) edges
+      const sidePanelS = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.16, h - roofThick - 0.1), windGlass);
+      sidePanelS.position.set(0, (h - roofThick) / 2, pz);
+      g.add(sidePanelS);
+      return g;
+    }
+
+    if (item.subType === "under_oven_base") {
+      // Base cabinet with a full-height 900mm extra-wide oven integrated seamlessly beneath the worktop
+      const plinth = 0.12;
+      const wtThick = 0.038;
+      addBox(w - 0.02, plinth, d - 0.06, 0, plinth / 2, 0.025, darkTrimMat);
+      addBox(w, h - plinth - wtThick, d, 0, plinth + (h - plinth - wtThick) / 2, 0, bodyMat);
+      addBox(w + 0.02, wtThick, d + 0.025, 0, h - wtThick / 2, -0.008, worktopMat);
+      const glassDoorMat = new THREE.MeshStandardMaterial({ color: "#14171c", roughness: 0.12, metalness: 0.42 });
+      const oy = 0.50;
+      addBox(w - 0.03, 0.60, 0.026, 0, oy, -d / 2 - 0.008, metalMat);
+      addBox(w - 0.09, 0.45, 0.022, 0, oy - 0.03, -d / 2 - 0.018, glassDoorMat);
+      addBox(w - 0.14, 0.022, 0.036, 0, oy + 0.18, -d / 2 - 0.038, metalMat);
+      return g;
+    }
+
+    if (item.subType === "wide_oven_tower" || item.subType === "wide_oven_single") {
+      // Extra-wide 900mm full-height ovens (stacked pair or single chest-height unit) to ceiling
+      const plinth = 0.12;
+      addBox(w, plinth, d - 0.05, 0, plinth / 2, 0.025, darkTrimMat);
+      addBox(w, h - plinth, d, 0, plinth + (h - plinth) / 2, 0, bodyMat);
+      const glassDoorMat = new THREE.MeshStandardMaterial({ color: "#14171c", roughness: 0.12, metalness: 0.42 });
+
+      if (item.subType === "wide_oven_tower") {
+        // Two 900mm wide full-height (600mm tall) ovens stacked at 0.62..1.22 & 1.25..1.85
+        addCabinetFronts(plinth, 0.60, 1);
+        addCabinetFronts(1.88, h, 2);
+        for (const oy of [0.92, 1.55]) {
+          addBox(w - 0.03, 0.58, 0.026, 0, oy, -d / 2 - 0.008, metalMat);
+          addBox(w - 0.09, 0.44, 0.022, 0, oy - 0.03, -d / 2 - 0.018, glassDoorMat);
+          addBox(w - 0.14, 0.022, 0.036, 0, oy + 0.18, -d / 2 - 0.038, metalMat);
+        }
+      } else {
+        // Single 900mm wide full-height oven at ergonomic chest height 0.85..1.45
+        addCabinetFronts(plinth, 0.83, 1);
+        addCabinetFronts(1.48, h, 2);
+        const oy = 1.15;
+        addBox(w - 0.03, 0.58, 0.026, 0, oy, -d / 2 - 0.008, metalMat);
+        addBox(w - 0.09, 0.44, 0.022, 0, oy - 0.03, -d / 2 - 0.018, glassDoorMat);
+        addBox(w - 0.14, 0.022, 0.036, 0, oy + 0.18, -d / 2 - 0.038, metalMat);
+      }
+      // Subtle top steam/smoke extraction visor lip
+      addBox(w, 0.04, 0.14, 0, h - 0.06, -d / 2 - 0.07, metalMat);
+      return g;
+    }
+
+    if (item.subType === "microwave_tower") {
+      // Built-in microwave + storage tower (or upper counter-mounted microwave garage)
+      const isUpper = (item.z || 0) > 0.5;
+      const plinth = isUpper ? 0 : 0.12;
+      if (plinth > 0) addBox(w, plinth, d - 0.05, 0, plinth / 2, 0.025, darkTrimMat);
+      addBox(w, h - plinth, d, 0, plinth + (h - plinth) / 2, 0, bodyMat);
+      const mwCenterY = isUpper ? 0.24 : 1.48;
+      const mwH = 0.42;
+      if (!isUpper) addCabinetFronts(plinth, mwCenterY - mwH / 2 - 0.02, 1);
+      if (h - (mwCenterY + mwH / 2) > 0.2) addCabinetFronts(mwCenterY + mwH / 2 + 0.02, h, 1);
+      const glassDoorMat = new THREE.MeshStandardMaterial({ color: "#14171c", roughness: 0.12, metalness: 0.45 });
+      addBox(w - 0.04, mwH, 0.024, 0, mwCenterY, -d / 2 - 0.008, metalMat);
+      addBox(w - 0.12, mwH - 0.08, 0.02, -0.02, mwCenterY, -d / 2 - 0.018, glassDoorMat);
+      return g;
+    }
+
+    if (item.subType === "wide_fridge") {
+      // Massive floor-to-ceiling twin 700L+ fridge-freezer columns
+      const plinth = 0.10;
+      addBox(w, plinth, d - 0.05, 0, plinth / 2, 0.025, darkTrimMat);
+      const isSteel = baseColor.toLowerCase().startsWith("#9") || baseColor.toLowerCase().startsWith("#a") || baseColor.toLowerCase().startsWith("#b");
+      const fMat = new THREE.MeshStandardMaterial({
+        color: baseColor,
+        roughness: isSteel ? 0.28 : 0.48,
+        metalness: isSteel ? 0.55 : 0.08,
+      });
+      const mainH = h - plinth;
+      addBox(w, mainH, d - 0.04, 0, plinth + mainH / 2, 0.02, fMat);
+      // Twin full-height doors with subtle vertical shadow gap + architectural pull handles
+      const dw = w / 2 - 0.008;
+      const topTransomY = Math.min(h - 0.35, 2.15);
+      addBox(dw, topTransomY - plinth - 0.01, 0.03, -w / 4, plinth + (topTransomY - plinth) / 2, -d / 2 + 0.015, fMat);
+      addBox(dw, topTransomY - plinth - 0.01, 0.03, w / 4, plinth + (topTransomY - plinth) / 2, -d / 2 + 0.015, fMat);
+      if (h - topTransomY > 0.15) {
+        addBox(dw, h - topTransomY - 0.01, 0.03, -w / 4, topTransomY + (h - topTransomY) / 2, -d / 2 + 0.015, fMat);
+        addBox(dw, h - topTransomY - 0.01, 0.03, w / 4, topTransomY + (h - topTransomY) / 2, -d / 2 + 0.015, fMat);
+      }
+      // Long brushed metal handles
+      addBox(0.022, 0.85, 0.035, -0.055, 1.25, -d / 2 - 0.015, metalMat);
+      addBox(0.022, 0.85, 0.035, 0.055, 1.25, -d / 2 - 0.015, metalMat);
+      return g;
+    }
+
+    if (item.subType === "robata") {
+      // Built-in Live-Fire Robata / Braai Hearth + overhead residential-clad extraction canopy!
+      const ceilH = this.data?.meta?.ceilingHeight || 2.70;
+      const plinth = 0.13;
+      addBox(w - 0.02, plinth, d - 0.06, 0, plinth / 2, 0.025, darkTrimMat);
+      // Base hearth cabinet (closed wood/charcoal storage doors)
+      const baseH = h - plinth - 0.04;
+      addBox(w, baseH, d, 0, plinth + baseH / 2, 0, bodyMat);
+      addCabinetFronts(plinth, plinth + baseH);
+      // Stainless heat-proof surround & recessed refractory firebox
+      const steelMat = new THREE.MeshStandardMaterial({ color: "#b8c1cb", roughness: 0.3, metalness: 0.72 });
+      addBox(w + 0.02, 0.04, d + 0.02, 0, h - 0.02, -0.006, steelMat);
+      const emberMat = new THREE.MeshStandardMaterial({ color: "#3b170b", emissive: "#ea580c", emissiveIntensity: 0.85, roughness: 0.9 });
+      addBox(w - 0.18, 0.025, d - 0.18, 0, h + 0.005, 0, emberMat);
+      // Raised steel grill grate bars + refractory back heat-shield
+      const grateMat = new THREE.MeshStandardMaterial({ color: "#2b2f36", roughness: 0.45, metalness: 0.75 });
+      addBox(w - 0.12, 0.08, 0.03, 0, h + 0.04, -d / 2 + 0.09, grateMat);
+      addBox(w - 0.12, 0.08, 0.03, 0, h + 0.04, d / 2 - 0.09, grateMat);
+      const bars = Math.max(6, Math.floor((w - 0.18) / 0.08));
+      for (let i = 0; i <= bars; i++) {
+        const bx = -(w - 0.2) / 2 + (i / bars) * (w - 0.2);
+        addBox(0.014, 0.016, d - 0.18, bx, h + 0.075, 0, metalMat);
+      }
+      if (item.outdoor) {
+        // Compact outdoor fire hood + vertical flue pipe (not tied to indoor 2.7m ceiling)
+        const hoodMat = new THREE.MeshStandardMaterial({ color: "#272b30", roughness: 0.4, metalness: 0.5 });
+        addBox(w, 0.55, 0.03, 0, h + 0.28, d / 2 - 0.02, steelMat);
+        addBox(w + 0.04, 0.26, d * 0.82, 0, 1.88, 0.04, hoodMat);
+        const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.65, 16), hoodMat);
+        flue.position.set(0, 2.32, 0.08);
+        g.add(flue);
+        return g;
+      }
+      // Sleek architectural flush soffit extraction above indoor robata (never bulky!)
+      const soffitBot = 2.08;
+      addBox(w, soffitBot - h, 0.018, 0, h + (soffitBot - h) / 2, d / 2 - 0.015, steelMat);
+      const canopyMat = new THREE.MeshStandardMaterial({ color: item.canopyColor || "#2c3035", roughness: 0.45, metalness: 0.35 });
+      const canopyH = Math.max(0.35, ceilH - soffitBot);
+      addBox(w + 0.04, canopyH, d * 0.88, 0, soffitBot + canopyH / 2, 0.03, canopyMat);
+      addBox(w + 0.05, 0.035, d * 0.9, 0, soffitBot + 0.018, 0.03, steelMat);
+      return g;
+    }
+
+    if (item.subType === "fridge") {
+      // Main stainless body
+      const fridgeMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.3, metalness: 0.55 });
+      addBox(w, h, d - 0.04, 0, h / 2, 0.02, fridgeMat);
+      // Upper fridge door & lower freezer door on -Z front
+      const splitY = h * 0.42;
+      addBox(w - 0.01, h - splitY - 0.02, 0.04, 0, splitY + (h - splitY) / 2, -d / 2 + 0.02, fridgeMat);
+      addBox(w - 0.01, splitY - 0.02, 0.04, 0, splitY / 2, -d / 2 + 0.02, fridgeMat);
+      // Recessed handles
+      addBox(0.022, 0.28, 0.03, w / 2 - 0.06, splitY + 0.25, -d / 2 - 0.015, metalMat);
+      addBox(0.022, 0.22, 0.03, w / 2 - 0.06, splitY - 0.16, -d / 2 - 0.015, metalMat);
+      return g;
+    }
+
+    if (item.subType === "oven_tower") {
+      const plinth = 0.13;
+      addBox(w, plinth, d - 0.05, 0, plinth / 2, 0.025, darkTrimMat);
+      addBox(w, h - plinth, d, 0, plinth + (h - plinth) / 2, 0, bodyMat);
+      // Lower cabinet door (0.13..0.68), double oven cavity (0.68..1.58), upper cabinet door (1.58..h)
+      addCabinetFronts(plinth, 0.68, 1);
+      addCabinetFronts(1.58, h, 1);
+      // Stainless oven fascia + two dark glass doors
+      addBox(w - 0.02, 0.88, 0.025, 0, 1.13, -d / 2 - 0.008, metalMat);
+      const glassDoorMat = new THREE.MeshStandardMaterial({ color: "#15181c", roughness: 0.12, metalness: 0.4 });
+      addBox(w - 0.07, 0.31, 0.02, 0, 1.33, -d / 2 - 0.018, glassDoorMat);
+      addBox(w - 0.07, 0.36, 0.02, 0, 0.93, -d / 2 - 0.018, glassDoorMat);
+      addBox(w - 0.14, 0.018, 0.03, 0, 1.46, -d / 2 - 0.035, metalMat);
+      addBox(w - 0.14, 0.018, 0.03, 0, 1.09, -d / 2 - 0.035, metalMat);
+      return g;
+    }
+
+    if (item.subType === "hob") {
+      const hobMat = new THREE.MeshStandardMaterial({ color: "#141619", roughness: 0.2, metalness: 0.25 });
+      addBox(w, 0.022, d, 0, 0.011, 0, hobMat);
+      const burnerMat = new THREE.MeshStandardMaterial({ color: "#32373e", roughness: 0.5, metalness: 0.6 });
+      const bx = w * 0.25;
+      const bz = d * 0.22;
+      const spots = [[-bx, -bz, 0.075], [bx, -bz, 0.09], [-bx, bz, 0.08], [bx, bz, 0.07], [0, 0, 0.095]];
+      for (const [x, z, r] of spots) {
+        const ring = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, 0.026, 20), burnerMat);
+        ring.position.set(x, 0.03, z);
+        g.add(ring);
+      }
+      // Refined luxury extraction options: linear suspended island hood OR flush ceiling soffit
+      if (item.hasCanopy) {
+        const ceilH = this.data?.meta?.ceilingHeight || 2.70;
+        const baseZ = item.z || 0.90;
+        const bronzeMat = new THREE.MeshStandardMaterial({ color: item.canopyColor || "#2c3035", roughness: 0.35, metalness: 0.55 });
+        if (item.hoodStyle === "linear_island") {
+          const hoodBot = 2.08 - baseZ;
+          const hoodH = 0.14;
+          const rodH = Math.max(0.2, ceilH - 2.08 - hoodH);
+          const cw = item.canopyWidth || (w + 0.24);
+          const cd = 0.52;
+          addBox(cw, hoodH, cd, 0, hoodBot + hoodH / 2, 0, bronzeMat);
+          addBox(cw - 0.06, 0.02, cd - 0.06, 0, hoodBot + 0.008, 0, metalMat);
+          for (const rx of [-cw * 0.32, cw * 0.32]) {
+            addBox(0.035, rodH, 0.035, rx, hoodBot + hoodH + rodH / 2, 0, bronzeMat);
+          }
+        } else {
+          // Sleek high architectural flush soffit hood (starts at 2.12m — never crowds adjacent counters!)
+          const canopyBot = 2.12 - baseZ;
+          const canopyH = Math.max(0.35, ceilH - 2.12);
+          const canopyW = item.canopyWidth || (w + 0.08);
+          const canopyD = d + 0.06;
+          addBox(canopyW, canopyH, canopyD, 0, canopyBot + canopyH / 2, 0.03, bronzeMat);
+          addBox(canopyW + 0.02, 0.03, canopyD + 0.02, 0, canopyBot + 0.015, 0.03, metalMat);
+        }
+      }
+      return g;
+    }
+
+    if (item.subType === "washer" || (item.subType === "dishwasher" && !item.integrated)) {
+      const whiteMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.32, metalness: 0.08 });
+      addBox(w, h, d, 0, h / 2, 0, whiteMat);
+      // Control panel top strip
+      addBox(w - 0.02, 0.13, 0.02, 0, h - 0.08, -d / 2 - 0.008, new THREE.MeshStandardMaterial({ color: "#e2e8f0", roughness: 0.3 }));
+      if (item.subType === "washer") {
+        const drumRim = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.19, 0.19, 0.03, 28),
+          new THREE.MeshStandardMaterial({ color: "#cbd5e1", roughness: 0.3, metalness: 0.3 })
+        );
+        drumRim.rotation.x = Math.PI / 2;
+        drumRim.position.set(0, h * 0.46, -d / 2 - 0.012);
+        g.add(drumRim);
+        const drumGlass = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.14, 0.034, 24),
+          new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.15, metalness: 0.3 })
+        );
+        drumGlass.rotation.x = Math.PI / 2;
+        drumGlass.position.set(0, h * 0.46, -d / 2 - 0.014);
+        g.add(drumGlass);
+      }
+      return g;
+    }
+
+    if (item.subType === "wardrobe") {
+      addBox(w, h - 0.08, d, 0, (h - 0.08) / 2, 0, bodyMat);
+      // Crown cornice
+      addBox(w + 0.08, 0.09, d + 0.07, 0, h - 0.045, -0.015, bodyMat);
+      // 3-door front with central mirror
+      const dw = w / 3;
+      const mirrorMat = new THREE.MeshStandardMaterial({ color: "#bcd4e6", roughness: 0.05, metalness: 0.92 });
+      addBox(dw - 0.05, h * 0.65, 0.02, 0, h * 0.44, -d / 2 - 0.01, mirrorMat);
+      const panelMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(baseColor).multiplyScalar(0.85), roughness: 0.6 });
+      addBox(dw - 0.05, h * 0.65, 0.02, -dw, h * 0.44, -d / 2 - 0.01, panelMat);
+      addBox(dw - 0.05, h * 0.65, 0.02, dw, h * 0.44, -d / 2 - 0.01, panelMat);
+      // Brass hinges/handles
+      const brass = new THREE.MeshStandardMaterial({ color: "#b68e4c", roughness: 0.35, metalness: 0.7 });
+      addBox(0.03, 0.08, 0.03, -dw / 2 - 0.06, h * 0.45, -d / 2 - 0.022, brass);
+      addBox(0.03, 0.08, 0.03, dw / 2 + 0.06, h * 0.45, -d / 2 - 0.022, brass);
+      return g;
+    }
+
+    if (item.subType === "console") {
+      // Sideboard / bookcase with top slab + drawers + open shelves
+      addBox(w + 0.03, 0.035, d + 0.03, 0, h - 0.018, 0, bodyMat);
+      addBox(w, 0.16, d - 0.02, 0, h - 0.115, 0, bodyMat);
+      // Side uprights & shelves
+      addBox(0.035, h - 0.04, d - 0.03, -w / 2 + 0.02, (h - 0.04) / 2, 0, bodyMat);
+      addBox(0.035, h - 0.04, d - 0.03, w / 2 - 0.02, (h - 0.04) / 2, 0, bodyMat);
+      addBox(w - 0.04, 0.028, d - 0.05, 0, 0.12, 0, bodyMat);
+      addBox(w - 0.04, 0.028, d - 0.05, 0, 0.38, 0, bodyMat);
+      for (let i = -1; i <= 1; i++) {
+        addBox(0.025, 0.025, 0.03, i * (w * 0.3), h - 0.115, -d / 2 - 0.012, darkTrimMat);
+      }
+      return g;
+    }
+
+    if (item.subType === "radiator") {
+      const radMat = new THREE.MeshStandardMaterial({ color: "#f8fafc", roughness: 0.35, metalness: 0.15 });
+      addBox(w, h, d * 0.55, 0, h / 2, d * 0.15, radMat);
+      const fins = Math.max(8, Math.floor(w / 0.065));
+      for (let i = 0; i <= fins; i++) {
+        const fx = -w / 2 + (i / fins) * w;
+        addBox(0.022, h - 0.04, d * 0.4, fx, h / 2, -d * 0.25, radMat);
+      }
+      return g;
+    }
+
+    if (item.subType === "table_oval" || item.subType === "table_rect") {
+      const topMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.5 });
+      const legMat = new THREE.MeshStandardMaterial({ color: "#7c5838", roughness: 0.65 });
+      if (item.subType === "table_oval") {
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.04, 36), topMat);
+        top.scale.set(w, 1, d);
+        top.position.y = h - 0.02;
+        top.castShadow = true;
+        top.receiveShadow = true;
+        g.add(top);
+      } else {
+        addBox(w, 0.04, d, 0, h - 0.02, 0, topMat);
+      }
+      const lx = w * 0.34;
+      const lz = d * 0.32;
+      for (const [x, z] of [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.02, h - 0.04, 12), legMat);
+        leg.position.set(x, (h - 0.04) / 2, z);
+        leg.castShadow = true;
+        g.add(leg);
+      }
+      return g;
+    }
+
+    if (item.subType === "lounge_counter_chair") {
+      // Plush upholstered counter armchair (or dining armchair if h <= 0.86)
+      const isDiningH = h <= 0.86;
+      const seatY = isDiningH ? 0.46 : 0.63;
+      const uphMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.82, metalness: 0.02 });
+      const legMat = new THREE.MeshStandardMaterial({ color: "#2b2520", roughness: 0.45, metalness: 0.25 });
+      // Deep plush seat cushion
+      addBox(w - 0.04, 0.085, d - 0.04, 0, seatY, 0, uphMat);
+      // Curved/padded backrest + wrap-around padded armrests
+      const backH = h - seatY;
+      addBox(w - 0.04, backH, 0.075, 0, seatY + backH / 2, d / 2 - 0.05, uphMat);
+      const armH = backH * 0.62;
+      addBox(0.065, armH, d * 0.68, -w / 2 + 0.05, seatY + armH / 2 + 0.02, 0.05, uphMat);
+      addBox(0.065, armH, d * 0.68, w / 2 - 0.05, seatY + armH / 2 + 0.02, 0.05, uphMat);
+      // Tapered walnut/bronze legs + footrest ring for counter height
+      const lx = w * 0.37;
+      const lz = d * 0.36;
+      for (const [x, z] of [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.013, seatY - 0.03, 10), legMat);
+        leg.position.set(x, (seatY - 0.03) / 2, z);
+        leg.castShadow = true;
+        g.add(leg);
+      }
+      if (!isDiningH) {
+        addBox(lx * 2, 0.014, 0.014, 0, 0.22, -lz, legMat);
+      }
+      return g;
+    }
+
+    if (item.subType === "chair" || item.subType === "stool" || item.subType === "counter_chair") {
+      const seatY = item.subType === "stool" ? h - 0.03 : (item.subType === "counter_chair" ? 0.63 : 0.45);
+      const legMat = new THREE.MeshStandardMaterial({ color: "#3d332a", roughness: 0.6 });
+      if (item.subType === "stool") {
+        const seat = new THREE.Mesh(new THREE.CylinderGeometry(w / 2, w / 2, 0.04, 20), bodyMat);
+        seat.position.y = seatY;
+        seat.castShadow = true;
+        g.add(seat);
+      } else {
+        addBox(w - 0.04, 0.045, d - 0.04, 0, seatY, 0, bodyMat);
+        // Backrest at +d/2 (since front faces -Z)
+        addBox(w - 0.06, h - seatY, 0.04, 0, seatY + (h - seatY) / 2, d / 2 - 0.03, bodyMat);
+      }
+      const lx = w * 0.38;
+      const lz = d * 0.38;
+      for (const [x, z] of [[-lx, -lz], [lx, -lz], [-lx, lz], [lx, lz]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.013, seatY, 8), legMat);
+        leg.position.set(x, seatY / 2, z);
+        leg.castShadow = true;
+        g.add(leg);
+      }
+      return g;
+    }
+
+    // Default: Base cabinet / Island / Sink / XXL Sink / Prep Sink / Tall cabinet / Wall cabinet
+    const isWall = item.category === "wall_cabinet";
+    const isTall = item.category === "tall_cabinet" || h > 1.3;
+    const plinth = isWall ? 0 : 0.13;
+    const wtThick = isWall || isTall ? 0 : 0.038;
+    const ovF = (!isWall && !isTall && item.overhang) ? Math.min(d * 0.45, item.overhang) : 0;
+    const ovR = (!isWall && !isTall && item.overhangRight) ? Math.min(w * 0.35, item.overhangRight) : 0;
+    const ovL = (!isWall && !isTall && item.overhangLeft) ? Math.min(w * 0.35, item.overhangLeft) : 0;
+    const cabW = w - ovR - ovL;
+    const cabX = (ovL - ovR) / 2;
+    const cabD = d - ovF;
+    const cabZ = ovF / 2; // recess cabinet carcass away from -Z seating overhang
+
+    if (plinth > 0) {
+      addBox(cabW - 0.02, plinth, cabD - 0.06, cabX, plinth / 2, cabZ + 0.025, darkTrimMat);
+    }
+    const bodyH = Math.max(0.1, h - plinth - wtThick);
+    addBox(cabW, bodyH, cabD, cabX, plinth + bodyH / 2, cabZ, bodyMat);
+
+    if (wtThick > 0) {
+      addBox(w + 0.02, wtThick, d + 0.025, 0, h - wtThick / 2, -0.008, worktopMat);
+    }
+
+    // Helper for arbitrary-side fronts on recessed island carcass (handleless push-open!)
+    const addSideFronts = (zFace, dirSign) => {
+      const count = Math.max(1, Math.round(cabW / 0.58));
+      const panelW = (cabW - 0.02) / count;
+      const doorMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(baseColor).multiplyScalar(0.95),
+        roughness: 0.5,
+      });
+      if (item.frontStyle === "drawers") {
+        let curY = plinth;
+        for (const frac of [0.22, 0.39, 0.39]) {
+          const dh = bodyH * frac;
+          addBox(cabW - 0.018, dh - 0.014, 0.02, cabX, curY + dh / 2, zFace + dirSign * 0.008, doorMat);
+          curY += dh;
+        }
+        return;
+      }
+      for (let i = 0; i < count; i++) {
+        const px = cabX - cabW / 2 + 0.01 + panelW * (i + 0.5);
+        addBox(panelW - 0.014, bodyH - 0.014, 0.02, px, plinth + bodyH / 2, zFace + dirSign * 0.008, doorMat);
+      }
+    };
+
+    if (item.backToBack) {
+      addSideFronts(cabZ - cabD / 2, -1);
+      addSideFronts(cabZ + cabD / 2, 1);
+    } else if (ovF > 0.05) {
+      addSideFronts(cabZ + cabD / 2, 1);
+    } else {
+      addCabinetFronts(plinth, plinth + bodyH);
+    }
+
+    // Massive XXL single-bowl chef's sink (750–900mm) or compact prep sink
+    if (item.subType === "xxl_sink" || item.subType === "prep_sink") {
+      const isXXL = item.subType === "xxl_sink";
+      const basinW = Math.min(isXXL ? 0.88 : 0.42, w - 0.10);
+      const basinD = Math.min(isXXL ? 0.48 : 0.40, d - 0.14);
+      const rimMat = metalMat;
+      const bowlMat = new THREE.MeshStandardMaterial({ color: "#8c96a2", metalness: 0.72, roughness: 0.32 });
+      addBox(basinW + 0.05, 0.016, basinD + 0.05, 0, h + 0.007, 0, rimMat);
+      addBox(basinW - 0.02, 0.022, basinD - 0.02, 0, h + 0.004, 0, bowlMat);
+      // Tall commercial pull-down spring coil spray tap
+      const tapZ = basinD / 2 + 0.04;
+      const tapH = isXXL ? 0.48 : 0.32;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, tapH, 12), metalMat);
+      stem.position.set(0, h + tapH / 2, tapZ);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.024, 0.18), metalMat);
+      arm.position.set(0, h + tapH - 0.01, tapZ - 0.08);
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.015, 0.09, 12), darkTrimMat);
+      nozzle.position.set(0, h + tapH - 0.06, tapZ - 0.16);
+      g.add(stem, arm, nozzle);
+    }
+
+    // Standard sink bowl + tap on top of worktop
+    if (item.subType === "sink") {
+      const basinW = Math.min(0.46, w * 0.42);
+      const basinD = Math.min(0.42, d * 0.72);
+      const sinkX = -w / 2 + 0.09 + basinW / 2;
+      addBox(basinW + 0.04, 0.015, basinD + 0.04, sinkX, h + 0.006, 0, metalMat);
+      addBox(basinW - 0.04, 0.02, basinD - 0.04, sinkX, h + 0.003, 0, new THREE.MeshStandardMaterial({ color: "#8c96a0", metalness: 0.7, roughness: 0.35 }));
+      // Drainer tray
+      addBox(Math.min(0.42, w * 0.36), 0.01, basinD, w / 2 - 0.28, h + 0.005, 0, metalMat);
+      // Swan-neck tap
+      const tapStem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.26, 12), metalMat);
+      tapStem.position.set(sinkX, h + 0.13, basinD / 2 + 0.03);
+      const tapSpout = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.022, 0.14), metalMat);
+      tapSpout.position.set(sinkX, h + 0.25, basinD / 2 - 0.03);
+      g.add(tapStem, tapSpout);
+    }
+
+    return g;
+  }
+
+  _updateSelectionHighlight() {
+    if (this.selectionBox) {
+      this.scene.remove(this.selectionBox);
+      this.selectionBox.geometry.dispose();
+      this.selectionBox.material.dispose();
+      this.selectionBox = null;
+    }
+    if (!this.selectedId) return;
+    const grp = this.itemMeshes.get(this.selectedId);
+    if (!grp) return;
+    this.selectionBox = new THREE.BoxHelper(grp, 0x3b82f6);
+    this.scene.add(this.selectionBox);
+  }
+
+  _updateCutawayWalls() {
+    if (!this.options.cutawayWalls) return;
+    const camDir = new THREE.Vector3().subVectors(this.camera.position, this.roomCenter);
+    camDir.y = 0;
+    if (camDir.lengthSq() < 0.01) return;
+    camDir.normalize();
+
+    for (const wg of this.wallGroups) {
+      // Hide walls on the camera side of the room (facing toward the camera)
+      const dot = wg.normal.dot(camDir);
+      wg.upperGroup.visible = dot < 0.32;
+    }
+  }
+
+  _animate() {
+    requestAnimationFrame(() => this._animate());
+    this.controls.update();
+    this._updateCutawayWalls();
+    if (this.selectionBox) this.selectionBox.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+}
