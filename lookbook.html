@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GF.05 Kitchen — 20 Architectural & Chef Ideas Lookbook</title>
+  <style>
+    :root {
+      --bg: #0f1216;
+      --panel: #161b22;
+      --panel-2: #1d242e;
+      --border: #2b3442;
+      --text: #e6edf3;
+      --muted: #8b98a8;
+      --accent: #3b82f6;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --violet: #a855f7;
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sticky Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(22, 27, 34, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: linear-gradient(135deg, #3b82f6, #10b981);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      padding: 2px 7px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    }
+
+    .btn:hover {
+      background: #252e3b;
+      border-color: #3d4a5d;
+    }
+
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .btn.primary:hover {
+      background: #2563eb;
+    }
+
+    .search-input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 7px 12px;
+      font-size: 12.5px;
+      width: 210px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    /* Hero + Filter Strip */
+    .container {
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 24px 24px 64px;
+    }
+
+    .hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 {
+      font-size: 24px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      font-size: 13.5px;
+      max-width: 740px;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .pill {
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill:hover {
+      color: var(--text);
+      border-color: #465368;
+    }
+
+    .pill.active {
+      background: var(--text);
+      color: #0f1216;
+      border-color: var(--text);
+      font-weight: 600;
+    }
+
+    .pill .count {
+      font-family: var(--mono);
+      font-size: 11px;
+      opacity: 0.75;
+    }
+
+    .pill.shortlist-pill.active {
+      background: var(--rose);
+      border-color: var(--rose);
+      color: #fff;
+    }
+
+    /* Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: #3e4c61;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+    }
+
+    .card-media {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      background: #0b0e12;
+      overflow: hidden;
+      cursor: zoom-in;
+    }
+
+    .card-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.35s ease;
+    }
+
+    .card:hover .card-media img {
+      transform: scale(1.03);
+    }
+
+    .badge-num {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(15, 18, 22, 0.82);
+      backdrop-filter: blur(6px);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .badge-tier {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(15, 18, 22, 0.84);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .tier-1 { color: #34d399; }
+    .tier-2 { color: #60a5fa; }
+    .tier-3 { color: #fbbf24; }
+    .tier-4 { color: #c084fc; }
+
+    .btn-heart {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(15, 18, 22, 0.78);
+      backdrop-filter: blur(6px);
+      color: #cbd5e1;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-heart:hover {
+      transform: scale(1.08);
+      color: #fff;
+    }
+
+    .btn-heart.saved {
+      background: var(--rose);
+      border-color: var(--rose);
+      color: #fff;
+    }
+
+    .card-body {
+      padding: 16px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+    }
+
+    .card-summary {
+      color: #c3cdd9;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .card-fit {
+      background: rgba(59, 130, 246, 0.08);
+      border-left: 2.5px solid var(--accent);
+      padding: 8px 10px;
+      border-radius: 0 6px 6px 0;
+      font-size: 12.2px;
+      color: #b7c5d8;
+    }
+
+    .card-fit strong {
+      color: #e6edf3;
+      font-weight: 600;
+    }
+
+    .card-footer {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid rgba(43, 52, 66, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .tag {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .ext-link {
+      font-size: 11.5px;
+      color: #7eb2ff;
+      text-decoration: none;
+      white-space: nowrap;
+      font-weight: 500;
+    }
+
+    .ext-link:hover {
+      text-decoration: underline;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 64px 20px;
+      color: var(--muted);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(8, 10, 14, 0.92);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lb-shell {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      max-width: 1160px;
+      width: 100%;
+      max-height: 92vh;
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.9fr);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65);
+    }
+
+    @media (max-width: 880px) {
+      .lb-shell {
+        grid-template-columns: 1fr;
+        max-height: 94vh;
+        overflow-y: auto;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .lb-media {
+      background: #080a0d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-height: 320px;
+    }
+
+    .lb-media img {
+      width: 100%;
+      height: 100%;
+      max-height: 82vh;
+      object-fit: contain;
+      display: block;
+    }
+
+    .lb-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(15, 18, 22, 0.78);
+      color: #fff;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lb-nav:hover { background: rgba(59, 130, 246, 0.85); }
+    .lb-prev { left: 14px; }
+    .lb-next { right: 14px; }
+
+    .lb-info {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    .lb-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .lb-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .lb-close:hover { background: #2c3646; }
+
+    .lb-title {
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      line-height: 1.28;
+    }
+
+    .lb-desc {
+      color: #cbd5e1;
+      font-size: 13.8px;
+      line-height: 1.58;
+    }
+
+    .lb-actions {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .kbd-hint {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div class="brand-title">GF.05 Kitchen — Architectural &amp; Chef Lookbook</div>
+      <span class="brand-meta">20 Curated Ideas</span>
+    </div>
+    <div class="topbar-actions">
+      <input type="search" id="search-input" class="search-input" placeholder="Filter ideas, brands, zones..." />
+      <a class="btn primary" href="./index.html">← Back to 2D/3D Planner</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div>
+        <h1>20 Mid-to-High-End Concepts for Your 15-Cover Home Kitchen</h1>
+        <p>
+          Click any photo to inspect full-screen (use <strong>← / →</strong> keys to browse). Tap <strong>♥</strong> to build a shortlist we can fold directly into your 2D/3D layouts.
+        </p>
+      </div>
+    </section>
+
+    <div class="filter-bar" id="filter-bar">
+      <button class="pill active" data-filter="all">All Ideas <span class="count" id="c-all">20</span></button>
+      <button class="pill" data-filter="1">Tier 1 · Foundational <span class="count" id="c-1">6</span></button>
+      <button class="pill" data-filter="2">Tier 2 · Architectural <span class="count" id="c-2">6</span></button>
+      <button class="pill" data-filter="3">Tier 3 · Pro-Chef Stealth <span class="count" id="c-3">5</span></button>
+      <button class="pill" data-filter="4">Tier 4 · Showstoppers <span class="count" id="c-4">3</span></button>
+      <button class="pill shortlist-pill" data-filter="shortlist">♥ Shortlist <span class="count" id="c-shortlist">0</span></button>
+    </div>
+
+    <section class="grid" id="grid"></section>
+  </main>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <div class="lb-shell">
+      <div class="lb-media">
+        <button class="lb-nav lb-prev" id="lb-prev" title="Previous (←)">‹</button>
+        <img id="lb-img" src="" alt="" />
+        <button class="lb-nav lb-next" id="lb-next" title="Next (→)">›</button>
+      </div>
+      <div class="lb-info">
+        <div class="lb-top">
+          <span class="tag" id="lb-meta"></span>
+          <button class="lb-close" id="lb-close" title="Close (Esc)">✕</button>
+        </div>
+        <h2 class="lb-title" id="lb-title"></h2>
+        <p class="lb-desc" id="lb-desc"></p>
+        <div class="card-fit" id="lb-fit"></div>
+        <div class="tags" id="lb-tags"></div>
+        <div class="lb-actions">
+          <button class="btn" id="lb-heart">♡ Add to Shortlist</button>
+          <a class="btn" id="lb-ext" href="#" target="_blank" rel="noopener">More Photos ↗</a>
+        </div>
+        <div class="kbd-hint">Keys: ← / → navigate · Esc close</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const IDEAS = [
+      {
+        id: 1,
+        tier: 1,
+        tierLabel: "Tier 1 · Foundational",
+        title: "Orbital-Brushed Seamless Welded Stainless Counter + Sink",
+        img: "./lookbook/idea_01.jpg",
+        summary: "4–5mm solid stainless steel fabricated in one continuous piece with the 900mm sink seam-welded directly into the deck and finished in a matte orbital ('vibration') polish.",
+        fit: "Eliminates silicone joints along the West wet run and South cook line. Orbital brushing hides knife/pan micro-scratches into an intentional architectural patina.",
+        brands: ["Bulthaup b3", "Foster Milano", "Abimis"],
+        query: "bulthaup b3 seamless welded stainless steel countertop integrated sink vibration finish"
+      },
+      {
+        id: 2,
+        tier: 1,
+        tierLabel: "Tier 1 · Foundational",
+        title: "Bulthaup-Style Recessed Functional Wall Channel",
+        img: "./lookbook/idea_02.jpg",
+        summary: "A slim 100mm-deep stainless utility channel recessed into the backsplash behind the prep/cook counter, concealed behind flip-up flush doors when guests arrive.",
+        fit: "Keeps oil bottles, Maldon salt, digital probes, chef knives, and hidden UK sockets at fingertips during 15-cover service—then vanishes completely for dinner.",
+        brands: ["Bulthaup b3", "Boffi", "Poggenpohl"],
+        query: "bulthaup b3 functional box recessed backsplash channel kitchen"
+      },
+      {
+        id: 3,
+        tier: 1,
+        tierLabel: "Tier 1 · Foundational",
+        title: "Flush Architectural Electricals (Zero Backplate)",
+        img: "./lookbook/idea_03.jpg",
+        summary: "Plaster-in or stone-milled minimalist circular sockets and trimless switches that sit dead-flush with timber, stone, or plaster—no plastic wall plates anywhere.",
+        fit: "Gives you the heavy double-socket density you need on every worktop and USB-C at island ends without visual clutter across your feature walls.",
+        brands: ["Bocci 22 System", "Focus SB", "Buster + Punch"],
+        query: "bocci 22 system flush mount electrical outlets kitchen island backsplash"
+      },
+      {
+        id: 4,
+        tier: 1,
+        tierLabel: "Tier 1 · Foundational",
+        title: "Quooker Fusion + CUBE (Boiling, Chilled & Sparkling Tap)",
+        img: "./lookbook/idea_04.jpg",
+        summary: "One architectural spout delivering instant 100°C boiling, filtered chilled, and sparkling water from an under-sink tank—retiring the kettle permanently.",
+        fit: "Frees up your tight SW corner worktop, speeds up blanching/jus/tea service, and serves chilled sparkling table water straight to guests.",
+        brands: ["Quooker Fusion", "Quooker CUBE", "Zip HydroTap"],
+        query: "quooker fusion cube boiling sparkling tap luxury minimalist kitchen"
+      },
+      {
+        id: 5,
+        tier: 1,
+        tierLabel: "Tier 1 · Foundational",
+        title: "Foot-Pedal or Knee-Valve Sink Control",
+        img: "./lookbook/idea_05.jpg",
+        summary: "A recessed, matte-black or brushed-steel floor pedal tucked quietly into the toe-kick beneath the main sink for hands-free water flow.",
+        fit: "True Michelin-kitchen hygiene when handling raw fish, poultry, or dough—zero greasy fingerprints on your designer tap during service.",
+        brands: ["Tapmaster", "KWC Gastro", "Franke Pro"],
+        query: "tapmaster foot pedal valve luxury residential chef kitchen sink"
+      },
+      {
+        id: 6,
+        tier: 1,
+        tierLabel: "Tier 1 · Foundational",
+        title: "Push-Open Toe-Kick Plinth Drawers (Blum Space Step)",
+        img: "./lookbook/idea_06.jpg",
+        summary: "Reclaims the dead 120–150mm plinth space under base cabinets as concealed push-to-open drawers—optionally doubling as an integrated pull-out step.",
+        fit: "Stores full-size baking trays, Gastronorm lids, and roasting tins flat right under the ovens and island, maximizing every cubic centimeter of your 20.4 m² footprint.",
+        brands: ["Blum SPACE STEP", "SieMatic", "Leicht"],
+        query: "blum space step plinth toe kick drawer modern kitchen"
+      },
+      {
+        id: 7,
+        tier: 2,
+        tierLabel: "Tier 2 · Architectural",
+        title: "Seamless Acoustic Plaster Ceiling Between the RSJ Beams",
+        img: "./lookbook/idea_07.jpg",
+        summary: "Micro-perforated seamless acoustic plaster (Fellert / Baswa) or ultra-fine recessed timber battens tucked into the ceiling coffers between your structural steel beams.",
+        fit: "Stainless steel, sandstone, and huge glass doors bounce sound brutally. Acoustic ceiling absorption keeps 15-cover dinner parties warm and conversational instead of echoey.",
+        brands: ["BASWA Phon", "Fellert", "WoodUpp Architectural"],
+        query: "baswa acoustic plaster ceiling luxury minimalist kitchen dining"
+      },
+      {
+        id: 8,
+        tier: 2,
+        tierLabel: "Tier 2 · Architectural",
+        title: "RSJ Beam Architectural Lighting & Magnetic Track Spine",
+        img: "./lookbook/idea_08.jpg",
+        summary: "Turns your existing 2.40m u/s RSJ beams into a deliberate architectural spine: recessed 48V magnetic tracks (high-CRI spots for plating + warm dimmable uplight).",
+        fit: "Replaces ceiling-clutter spotlights with surgical 4000K task light for prep/plating that dims to 2200K candle-warmth for evening dining.",
+        brands: ["Flos Tracking Magnet", "Delta Light", "Orluna"],
+        query: "flos magnetic track lighting recessed linear led beam modern kitchen"
+      },
+      {
+        id: 9,
+        tier: 2,
+        tierLabel: "Tier 2 · Architectural",
+        title: "Stepped-Ledge Workstation Sink with Gastronorm Pans",
+        img: "./lookbook/idea_09.jpg",
+        summary: "A deep 800–900mm single-bowl stainless sink with dual integral ledges that carry sliding walnut boards, perforated colanders, and commercial 1/3 & 1/6 GN mise-en-place pans.",
+        fit: "Turns your West wet zone into a 3-tier prep station—wash, chop, drain, and portion directly over the bowl so produce prep never steals counter space.",
+        brands: ["The Galley", "Foster Milano", "Franke Box Center"],
+        query: "workstation kitchen sink gastronorm pans sliding cutting board stainless"
+      },
+      {
+        id: 10,
+        tier: 2,
+        tierLabel: "Tier 2 · Architectural",
+        title: "Smoked Bronze Mirror Splashback",
+        img: "./lookbook/idea_10.jpg",
+        summary: "Toughened low-iron glass backed with warm smoked bronze mirror along the West sink wall or North 300mm alcove.",
+        fit: "Pulls garden daylight and the coloured glow of your South stained-glass lancets deep into the West cooking zone, visually doubling the room without looking flashy.",
+        brands: ["Opticolour", "Rimadesio", "Poliform"],
+        query: "smoked bronze mirror kitchen backsplash luxury minimalist"
+      },
+      {
+        id: 11,
+        tier: 2,
+        tierLabel: "Tier 2 · Architectural",
+        title: "Concealed 300mm Pocket-Door Aperitif & Espresso Bar",
+        img: "./lookbook/idea_11.jpg",
+        summary: "Tall flush cabinetry with retractable pocket doors (Hawa Concepta) hiding a backlit marble/brass espresso, glassware, and digestif bar.",
+        fit: "Sits cleanly in the North-East alcove (≤300mm projection beyond the structural line) so your West→East garden sightline stays 100% open while guests pour drinks away from the cook line.",
+        brands: ["Hawa Concepta", "Poliform", "Bespoke Joinery"],
+        query: "pocket door coffee bar cabinet kitchen hawa concepta minimalist"
+      },
+      {
+        id: 12,
+        tier: 2,
+        tierLabel: "Tier 2 · Architectural",
+        title: "Brass & Blackened-Steel Rolling Library Ladder on Track",
+        img: "./lookbook/idea_12.jpg",
+        summary: "A slender architectural rolling ladder on a brushed-brass top rail that glides silently across floor-to-ceiling cabinetry—and stows vertically flush at the end.",
+        fit: "Elevates your 'bougie step-ladder' brief into a permanent architectural feature along the North wall, making the full 2.70m ceiling height effortlessly usable for servingware.",
+        brands: ["Andrew Nebbett", "Putnam Rolling Ladder", "MWE"],
+        query: "brass rolling library ladder luxury kitchen floor to ceiling cabinets"
+      },
+      {
+        id: 13,
+        tier: 3,
+        tierLabel: "Tier 3 · Pro-Chef Stealth",
+        title: "Flush Countertop Compost / Offcut Chute",
+        img: "./lookbook/idea_13.jpg",
+        summary: "A precision-machined flush stainless lid set directly into the prep counter—lift the cap and sweep vegetable peelings straight into a chilled/sealed bin below.",
+        fit: "Speeds up mise-en-place dramatically next to the main chopping board and keeps the integrated pull-out bin hands-free during high-tempo prep.",
+        brands: ["Foster", "Franke", "Bespoke Fabricated"],
+        query: "flush countertop compost chute stainless steel lid kitchen prep"
+      },
+      {
+        id: 14,
+        tier: 3,
+        tierLabel: "Tier 3 · Pro-Chef Stealth",
+        title: "Concealed Under-Slab Heated Stone Plating Pass",
+        img: "./lookbook/idea_14.jpg",
+        summary: "Invisible radiant heating mats bonded beneath the porcelain/stone island top (FeelsWarm / WarmlyYours) that gently warm the plating zone to ~45–50°C.",
+        fit: "Gives you a true restaurant pass for plating 10 dishes simultaneously with zero ugly hanging heat lamps—and keeps the stone pleasantly warm for morning coffee.",
+        brands: ["FeelsWarm", "WarmlyYours", "Dekton + Radiant"],
+        query: "invisible heated stone countertop kitchen island feelswarm"
+      },
+      {
+        id: 15,
+        tier: 3,
+        tierLabel: "Tier 3 · Pro-Chef Stealth",
+        title: "Remote Exterior-Motor Commercial Baffle Extractor",
+        img: "./lookbook/idea_15.jpg",
+        summary: "A clean architectural canopy with stainless commercial baffle filters, paired with a remote motor mounted outside on the garden wall or roof.",
+        fit: "Delivers serious 1,200+ m³/h wok-smoke extraction at library-quiet decibels inside—so you can sear over the wok burner while holding a normal conversation.",
+        brands: ["Westin Bespoke", "Gaggenau 400", "Novy"],
+        query: "westin bespoke stainless baffle extractor canopy remote motor kitchen"
+      },
+      {
+        id: 16,
+        tier: 3,
+        tierLabel: "Tier 3 · Pro-Chef Stealth",
+        title: "Stealth Integrated Commercial-Speed Dishwasher",
+        img: "./lookbook/idea_16.jpg",
+        summary: "A Miele ProfiLine or Bosch/Gaggenau VarioSpeed machine hidden behind a handleless push-open furniture door that completes a hygienic wash cycle in 17–30 minutes.",
+        fit: "Positioned first on the South wall right beside the main sink so you can turn over 15–20 covers' worth of plates and wine glasses between courses without a dish pileup.",
+        brands: ["Miele ProfiLine", "Gaggenau 400", "V-ZUG Adora"],
+        query: "miele profiline integrated dishwasher luxury handleless kitchen"
+      },
+      {
+        id: 17,
+        tier: 3,
+        tierLabel: "Tier 3 · Pro-Chef Stealth",
+        title: "Irinox Freddy 45 Blast Chiller + Vacuum Sealer Drawer",
+        img: "./lookbook/idea_17.jpg",
+        summary: "A flush 45cm built-in domestic blast chiller stacked over a matching 14cm chamber vacuum-sealer drawer—the exact duo used in Michelin test kitchens.",
+        fit: "Lets you prep stocks, ice creams, sous-vide proteins, and fermented glazes days ahead for a 20-cover dinner, all tucked seamlessly into your South oven bank.",
+        brands: ["Irinox Freddy 45", "Gaggenau Vacuum Drawer", "Miele"],
+        query: "irinox freddy 45 built in blast chiller vacuum drawer luxury kitchen"
+      },
+      {
+        id: 18,
+        tier: 4,
+        tierLabel: "Tier 4 · Showstoppers",
+        title: "Boffi K-Series Kinetic Sliding Island Top",
+        img: "./lookbook/idea_18.jpg",
+        summary: "A monolithic timber or stone slab top that glides smoothly on concealed precision rails—transforming a serene dining/salon table into an active stainless chef workstation.",
+        fit: "Directly answers your 'menu-salon by day, serious kitchen by night' dream while keeping the island compact (≤250cm) and overhang-friendly for legs.",
+        brands: ["Boffi K5 / K6", "Valcucine", "Bespoke Kinetic"],
+        query: "boffi k6 k5 sliding top kitchen island norbert wangen"
+      },
+      {
+        id: 19,
+        tier: 4,
+        tierLabel: "Tier 4 · Showstoppers",
+        title: "Ceiling-Hung Fluted or Switchable Glass Divider on the RSJ",
+        img: "./lookbook/idea_19.jpg",
+        summary: "Top-hung ultra-slim steel-framed reeded/fluted glass panels (Rimadesio) sliding effortlessly from the 2.40m RSJ beam with zero floor track.",
+        fit: "When parked against the wall, the room is 100% open. Slide it halfway across during a private dinner to veil the washing-up zone while keeping the warm glow and silhouette visible.",
+        brands: ["Rimadesio Velaria", "Sky-Frame", "Crittall Internal"],
+        query: "rimadesio fluted glass sliding partition kitchen dining room"
+      },
+      {
+        id: 20,
+        tier: 4,
+        tierLabel: "Tier 4 · Showstoppers",
+        title: "Flush Indoor-to-Outdoor Honed Beige Sandstone & 21mm Slider",
+        img: "./lookbook/idea_20.jpg",
+        summary: "2-panel structural minimal glass sliders (21mm sightline) with a recessed slot-drain track, running identical honed beige sandstone seamlessly from the dining zone out onto the patio.",
+        fit: "Visually extends your 5.44m room straight into the garden, making outdoor dining feel like a natural second half of the kitchen.",
+        brands: ["IQ Glass", "Keller Minimal Windows", "Vitrocsa"],
+        query: "iq glass minimal sliding doors flush threshold beige sandstone patio kitchen"
+      }
+    ];
+
+    const STORAGE_KEY = "gf05_lookbook_shortlist_v1";
+    let shortlist = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
+    let activeFilter = "all";
+    let searchTerm = "";
+    let visibleList = [...IDEAS];
+    let currentLbIndex = -1;
+
+    const gridEl = document.getElementById("grid");
+    const searchEl = document.getElementById("search-input");
+    const filterBar = document.getElementById("filter-bar");
+
+    const lb = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lb-img");
+    const lbMeta = document.getElementById("lb-meta");
+    const lbTitle = document.getElementById("lb-title");
+    const lbDesc = document.getElementById("lb-desc");
+    const lbFit = document.getElementById("lb-fit");
+    const lbTags = document.getElementById("lb-tags");
+    const lbHeart = document.getElementById("lb-heart");
+    const lbExt = document.getElementById("lb-ext");
+
+    function saveShortlist() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([...shortlist]));
+      document.getElementById("c-shortlist").textContent = shortlist.size;
+    }
+
+    function toggleShortlist(id, e) {
+      if (e) e.stopPropagation();
+      if (shortlist.has(id)) shortlist.delete(id);
+      else shortlist.add(id);
+      saveShortlist();
+      render();
+      if (currentLbIndex >= 0) syncLightboxHeart();
+    }
+
+    function gImgUrl(q) {
+      return `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`;
+    }
+
+    function getFiltered() {
+      const q = searchTerm.trim().toLowerCase();
+      return IDEAS.filter(item => {
+        if (activeFilter === "shortlist" && !shortlist.has(item.id)) return false;
+        if (["1", "2", "3", "4"].includes(activeFilter) && String(item.tier) !== activeFilter) return false;
+        if (!q) return true;
+        const hay = `${item.title} ${item.summary} ${item.fit} ${item.brands.join(" ")} ${item.tierLabel}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function render() {
+      visibleList = getFiltered();
+      document.getElementById("c-shortlist").textContent = shortlist.size;
+
+      if (!visibleList.length) {
+        gridEl.innerHTML = `<div class="empty-state">${
+          activeFilter === "shortlist"
+            ? "No ideas shortlisted yet — click the ♥ button on any card to build your shortlist."
+            : "No ideas match your search filter."
+        }</div>`;
+        return;
+      }
+
+      gridEl.innerHTML = visibleList.map((item, idx) => {
+        const num = String(item.id).padStart(2, "0");
+        const isSaved = shortlist.has(item.id);
+        return `
+          <article class="card" data-id="${item.id}">
+            <div class="card-media" onclick="openLightbox(${idx})">
+              <img src="${item.img}" alt="${item.title}" loading="lazy" />
+              <span class="badge-num">#${num}</span>
+              <span class="badge-tier tier-${item.tier}">${item.tierLabel}</span>
+              <button class="btn-heart ${isSaved ? "saved" : ""}" onclick="toggleShortlist(${item.id}, event)" title="${isSaved ? "Remove from shortlist" : "Add to shortlist"}">
+                ${isSaved ? "♥" : "♡"}
+              </button>
+            </div>
+            <div class="card-body">
+              <h2 class="card-title">${item.title}</h2>
+              <p class="card-summary">${item.summary}</p>
+              <div class="card-fit"><strong>For GF.05:</strong> ${item.fit}</div>
+              <div class="card-footer">
+                <div class="tags">
+                  ${item.brands.map(b => `<span class="tag">${b}</span>`).join("")}
+                </div>
+                <a class="ext-link" href="${gImgUrl(item.query)}" target="_blank" rel="noopener">More photos ↗</a>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function syncLightboxHeart() {
+      const item = visibleList[currentLbIndex];
+      if (!item) return;
+      const saved = shortlist.has(item.id);
+      lbHeart.textContent = saved ? "♥ Shortlisted" : "♡ Add to Shortlist";
+      lbHeart.style.background = saved ? "var(--rose)" : "";
+      lbHeart.style.borderColor = saved ? "var(--rose)" : "";
+      lbHeart.style.color = saved ? "#fff" : "";
+    }
+
+    window.openLightbox = function(idx) {
+      currentLbIndex = idx;
+      const item = visibleList[idx];
+      if (!item) return;
+      lbImg.src = item.img;
+      lbImg.alt = item.title;
+      lbMeta.textContent = `#${String(item.id).padStart(2, "0")} · ${item.tierLabel}`;
+      lbTitle.textContent = item.title;
+      lbDesc.textContent = item.summary;
+      lbFit.innerHTML = `<strong>For GF.05:</strong> ${item.fit}`;
+      lbTags.innerHTML = item.brands.map(b => `<span class="tag">${b}</span>`).join("");
+      lbExt.href = gImgUrl(item.query);
+      syncLightboxHeart();
+      lb.classList.add("open");
+      document.body.style.overflow = "hidden";
+    };
+
+    function closeLightbox() {
+      lb.classList.remove("open");
+      document.body.style.overflow = "";
+      currentLbIndex = -1;
+    }
+
+    function stepLightbox(delta) {
+      if (currentLbIndex < 0 || !visibleList.length) return;
+      const next = (currentLbIndex + delta + visibleList.length) % visibleList.length;
+      openLightbox(next);
+    }
+
+    window.toggleShortlist = toggleShortlist;
+
+    document.getElementById("lb-close").addEventListener("click", closeLightbox);
+    document.getElementById("lb-prev").addEventListener("click", () => stepLightbox(-1));
+    document.getElementById("lb-next").addEventListener("click", () => stepLightbox(1));
+    lbHeart.addEventListener("click", () => {
+      const item = visibleList[currentLbIndex];
+      if (item) toggleShortlist(item.id);
+    });
+    lb.addEventListener("click", e => {
+      if (e.target === lb) closeLightbox();
+    });
+    document.addEventListener("keydown", e => {
+      if (!lb.classList.contains("open")) return;
+      if (e.key === "Escape") closeLightbox();
+      if (e.key === "ArrowLeft") stepLightbox(-1);
+      if (e.key === "ArrowRight") stepLightbox(1);
+    });
+
+    filterBar.addEventListener("click", e => {
+      const pill = e.target.closest(".pill");
+      if (!pill) return;
+      filterBar.querySelectorAll(".pill").forEach(p => p.classList.remove("active"));
+      pill.classList.add("active");
+      activeFilter = pill.dataset.filter;
+      render();
+    });
+
+    searchEl.addEventListener("input", e => {
+      searchTerm = e.target.value;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

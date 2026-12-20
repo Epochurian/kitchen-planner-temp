@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GF.05 Kitchen — Design Metrics &amp; Comparison Sheet</title>
+  <style>
+    :root {
+      --bg: #0f1216;
+      --panel: #161b22;
+      --panel-2: #1d242e;
+      --border: #2b3442;
+      --text: #e6edf3;
+      --muted: #8b98a8;
+      --accent: #3b82f6;
+      --pos: #34d399;
+      --pos-bg: rgba(16, 185, 129, 0.14);
+      --neg: #f87171;
+      --neg-bg: rgba(239, 68, 68, 0.14);
+      --neu: #94a3b8;
+      --neu-bg: rgba(148, 163, 184, 0.14);
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13.5px;
+      line-height: 1.48;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(22, 27, 34, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-dot {
+      width: 10px; height: 10px; border-radius: 3px;
+      background: linear-gradient(135deg, #3b82f6, #10b981);
+    }
+    .brand-title { font-weight: 650; font-size: 15px; }
+    .brand-meta {
+      font-family: var(--mono); font-size: 11px; color: var(--muted);
+      padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); background: var(--panel-2);
+    }
+
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-family: inherit;
+      font-size: 12.5px; font-weight: 500; text-decoration: none; cursor: pointer;
+    }
+    .btn:hover { background: #263040; border-color: #3f4e64; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover { background: #2563eb; }
+
+    .container { max-width: 1520px; margin: 0 auto; padding: 24px 24px 64px; }
+
+    h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 22px; max-width: 880px; }
+
+    .section-title {
+      font-size: 14px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); margin: 28px 0 12px; display: flex; align-items: center; justify-content: space-between;
+    }
+
+    /* Executive Comparison Table */
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table.summary {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 900px;
+    }
+
+    table.summary th, table.summary td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid rgba(43, 52, 66, 0.55);
+      text-align: right;
+      vertical-align: middle;
+    }
+
+    table.summary th:first-child, table.summary td:first-child {
+      text-align: left;
+      position: sticky;
+      left: 0;
+      background: var(--panel);
+      z-index: 2;
+      min-width: 230px;
+      border-right: 1px solid var(--border);
+    }
+
+    table.summary thead th {
+      background: var(--panel-2);
+      font-size: 12px;
+      font-weight: 650;
+      color: var(--text);
+      vertical-align: bottom;
+    }
+
+    table.summary thead th.baseline-col {
+      background: rgba(59, 130, 246, 0.14);
+      border-bottom: 2px solid var(--accent);
+    }
+
+    table.summary td.baseline-col {
+      background: rgba(59, 130, 246, 0.06);
+    }
+
+    table.summary tr:last-child td { border-bottom: none; }
+
+    .metric-label { font-weight: 600; color: var(--text); display: block; }
+    .metric-sub { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+
+    .val-main {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      display: block;
+      color: var(--text);
+    }
+
+    .val-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      display: block;
+    }
+
+    .pct {
+      display: inline-block;
+      margin-top: 3px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 99px;
+    }
+    .pct.pos { color: var(--pos); background: var(--pos-bg); }
+    .pct.neg { color: var(--neg); background: var(--neg-bg); }
+    .pct.neu { color: var(--neu); background: var(--neu-bg); }
+
+    /* Detailed Line-Item Cards */
+    .designs-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(640px, 1fr));
+      gap: 20px;
+    }
+
+    @media (max-width: 720px) {
+      .designs-grid { grid-template-columns: 1fr; }
+    }
+
+    .design-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .design-card.is-baseline {
+      border-color: rgba(59, 130, 246, 0.55);
+    }
+
+    .design-header {
+      padding: 14px 18px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .design-name { font-size: 15px; font-weight: 650; }
+    .design-id { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+    .design-body { padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 16px; }
+
+    .cat-block h3 {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    table.lines {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    table.lines td {
+      padding: 5px 8px;
+      border-bottom: 1px solid rgba(43, 52, 66, 0.45);
+    }
+
+    table.lines td.dim {
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    table.lines td.num {
+      text-align: right;
+      font-family: var(--mono);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    table.lines tr.total-row td {
+      border-top: 1px solid var(--border);
+      border-bottom: none;
+      padding-top: 7px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .methodology {
+      margin-top: 28px;
+      padding: 16px 20px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .methodology strong { color: var(--text); }
+    .methodology ul { margin: 8px 0 0 18px; display: grid; gap: 4px; }
+
+    @media print {
+      body { background: #fff; color: #111; }
+      .topbar .actions { display: none; }
+      .topbar { position: static; background: #fff; border-bottom: 2px solid #111; }
+      .table-wrap, .design-card, .methodology { border-color: #ccc; background: #fff; break-inside: avoid; }
+      table.summary th, table.summary td, .design-header { background: #f8fafc !important; color: #111 !important; }
+      .val-main, .metric-label, .design-name, .methodology strong { color: #111 !important; }
+      .pct.pos { color: #047857; background: #d1fae5; }
+      .pct.neg { color: #b91c1c; background: #fee2e2; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div class="brand-title">GF.05 Kitchen — Design Metrics &amp; Comparison Sheet</div>
+      <span class="brand-meta" id="sync-status">Live · layout.json</span>
+    </div>
+    <div class="actions">
+      <button class="btn" id="btn-csv">⬇ Export CSV</button>
+      <button class="btn" onclick="window.print()">🖨 Print / PDF</button>
+      <a class="btn" href="./lookbook.html">✨ Ideas Lookbook</a>
+      <a class="btn primary" href="./index.html">← Back to 2D/3D Planner</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1>Baseline vs. New Designs — Quantitative Spec Comparison</h1>
+    <p class="subtitle">
+      Live-computed directly from <code>layout.json</code>. Every feature shows individual line items, design totals, and percentage change relative to Baseline.
+      Excludes under-sink cabinets, open glass shelving, integrated bins, appliances, and dining tables. Baseline oven-tower upper compartment is counted as a 25 L built-in microwave.
+    </p>
+
+    <div class="section-title">
+      <span>1. Side-by-Side Totals (% Relative to Baseline)</span>
+    </div>
+    <div class="table-wrap" id="summary-wrap"></div>
+
+    <div class="section-title">
+      <span>2. Line-by-Line Breakdown per Design</span>
+    </div>
+    <section class="designs-grid" id="details-grid"></section>
+
+    <section class="methodology">
+      <strong>Calculation Rules &amp; Exclusions</strong>
+      <ul>
+        <li><strong>Worktop Surface Area (m²):</strong> Net usable counter-height (~90 cm) horizontal surface. Sink bowl cutouts (0.22 m² standard, 0.38 m² XXL 900 mm, 0.13 m² prep sink) and overlapping hob/wok cutouts are subtracted. 75 cm dining tables are excluded.</li>
+        <li><strong>Hob Surface Area (m²):</strong> Total footprint of all cooktops (4-burner gas hob, full-surface induction, high-BTU wok burner).</li>
+        <li><strong>Oven / Microwave Volume (L):</strong> Realistic internal cavity volumes — Baseline 60 cm double oven (65 L + 35 L = 100 L) + built-in microwave above oven (25 L) = 125 L; extra-wide 85–90 cm built-in ovens = 100 L each; 45 cm combi-microwave oven = 45 L.</li>
+        <li><strong>Full-Depth Cabinet Volume (L / m³):</strong> Usable internal storage carcass volume (depth ≥ 480 mm; base/island height minus 150 mm plinth+worktop, tall/wardrobe height minus 120 mm plinth; island legroom overhangs and Design 2's integrated combi-MW housing deducted). Includes Baseline's Oak Mirrored Wardrobe; <strong>excludes under-sink cabinets</strong>, open glass shelving, integrated bins, appliances, and the pine console.</li>
+        <li><strong>Reduced-Depth Cabinet Volume (L / m³):</strong> Usable storage carcass volume with depth &lt; 480 mm (wall cabinets and 300 mm North-wall tall/bar cabinets). <strong>Excludes the 20 cm open glass shelving unit</strong>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script type="module">
+    import { computeAllDesignsComparison, formatPct } from "./metrics.js?v=8";
+
+    const METRIC_META = [
+      { key: "worktop", label: "Worktop Surface Area", unit: "m²", fmt: (v) => `${v.toFixed(2)} m²`, subFmt: null },
+      { key: "hob", label: "Hob Surface Area", unit: "m²", fmt: (v) => `${v.toFixed(2)} m²`, subFmt: null },
+      { key: "oven", label: "Oven / Microwave Volume", unit: "L", fmt: (v) => `${Math.round(v)} L`, subFmt: null },
+      { key: "fullCab", label: "Full-Depth Cabinet Volume", unit: "L", fmt: (v) => `${Math.round(v).toLocaleString()} L`, subFmt: (v) => `${(v / 1000).toFixed(2)} m³` },
+      { key: "reducedCab", label: "Reduced-Depth Cabinet Volume", unit: "L", fmt: (v) => `${Math.round(v).toLocaleString()} L`, subFmt: (v) => `${(v / 1000).toFixed(2)} m³` },
+      { key: "totalCab", label: "Total Cabinet Volume", unit: "L", fmt: (v) => `${Math.round(v).toLocaleString()} L`, subFmt: (v) => `${(v / 1000).toFixed(2)} m³` },
+    ];
+
+    function pctClass(delta, isBaseline) {
+      if (isBaseline || delta === 0 || delta === null) return "neu";
+      return delta > 0 ? "pos" : "neg";
+    }
+
+    function shortColName(d) {
+      if (d.isBaseline) return "Baseline<br><span style='font-weight:400;color:var(--muted)'>Existing</span>";
+      const parts = d.name.split("—");
+      return `${parts[0].trim()}<br><span style='font-weight:400;color:var(--muted);font-size:10.5px'>${(parts[1] || "").trim().slice(0, 28)}</span>`;
+    }
+
+    async function loadLayout() {
+      try {
+        const res = await fetch("/api/layout", { cache: "no-store" });
+        if (res.ok) {
+          const json = await res.json();
+          return json.data || json;
+        }
+      } catch (_) {}
+      document.getElementById("sync-status").textContent = "Static · layout.json";
+      const res = await fetch("./layout.json", { cache: "no-store" });
+      return res.json();
+    }
+
+    let latestComparison = null;
+
+    function renderAll(cmp) {
+      latestComparison = cmp;
+      const designs = cmp.designs;
+
+      // 1. Summary matrix table
+      const headCells = designs
+        .map((d) => `<th class="${d.isBaseline ? "baseline-col" : ""}">${shortColName(d)}</th>`)
+        .join("");
+
+      const bodyRows = METRIC_META.map((m) => {
+        const cells = designs
+          .map((d) => {
+            const val = d.metrics[m.key].total;
+            const delta = d.deltas[m.key];
+            const sub = m.subFmt ? `<span class="val-sub">${m.subFmt(val)}</span>` : "";
+            return `
+              <td class="${d.isBaseline ? "baseline-col" : ""}">
+                <span class="val-main">${m.fmt(val)}</span>
+                ${sub}
+                <span class="pct ${pctClass(delta, d.isBaseline)}">${formatPct(delta, d.isBaseline)}</span>
+              </td>
+            `;
+          })
+          .join("");
+        return `
+          <tr>
+            <td>
+              <span class="metric-label">${m.label}</span>
+              <span class="metric-sub">Unit: ${m.unit}${m.subFmt ? " / m³" : ""}</span>
+            </td>
+            ${cells}
+          </tr>
+        `;
+      }).join("");
+
+      document.getElementById("summary-wrap").innerHTML = `
+        <table class="summary">
+          <thead>
+            <tr><th>Metric</th>${headCells}</tr>
+          </thead>
+          <tbody>${bodyRows}</tbody>
+        </table>
+      `;
+
+      // 2. Detailed line-by-line cards
+      document.getElementById("details-grid").innerHTML = designs
+        .map((d) => {
+          const blocks = METRIC_META.map((m) => {
+            const bucket = d.metrics[m.key];
+            const delta = d.deltas[m.key];
+            const rows = bucket.lines.length
+              ? bucket.lines
+                  .map(
+                    (ln) => `
+                    <tr>
+                      <td>${ln.label}</td>
+                      <td class="dim">${ln.detail}</td>
+                      <td class="num">${m.fmt(ln.value)}</td>
+                    </tr>
+                  `
+                  )
+                  .join("")
+              : `<tr><td colspan="3" class="dim">None</td></tr>`;
+
+            return `
+              <div class="cat-block">
+                <h3>
+                  <span>${m.label}</span>
+                  <span class="pct ${pctClass(delta, d.isBaseline)}">${formatPct(delta, d.isBaseline)}</span>
+                </h3>
+                <table class="lines">
+                  <tbody>
+                    ${rows}
+                    <tr class="total-row">
+                      <td colspan="2">Total ${m.label}${m.subFmt ? ` (${m.subFmt(bucket.total)})` : ""}</td>
+                      <td class="num">${m.fmt(bucket.total)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            `;
+          }).join("");
+
+          return `
+            <article class="design-card ${d.isBaseline ? "is-baseline" : ""}">
+              <div class="design-header">
+                <div class="design-name">${d.name}</div>
+                <span class="design-id">${d.isBaseline ? "BASELINE" : d.id}</span>
+              </div>
+              <div class="design-body">${blocks}</div>
+            </article>
+          `;
+        })
+        .join("");
+    }
+
+    document.getElementById("btn-csv").addEventListener("click", () => {
+      if (!latestComparison) return;
+      const rows = [["Design", "Category", "Line Item", "Dimensions / Notes", "Value", "Unit", "% vs Baseline"]];
+      for (const d of latestComparison.designs) {
+        for (const m of METRIC_META) {
+          const b = d.metrics[m.key];
+          for (const ln of b.lines) {
+            rows.push([d.name, m.label, ln.label, ln.detail, m.unit === "m²" ? ln.value.toFixed(3) : Math.round(ln.value), m.unit, ""]);
+          }
+          rows.push([
+            d.name,
+            m.label,
+            "TOTAL",
+            "",
+            m.unit === "m²" ? b.total.toFixed(3) : Math.round(b.total),
+            m.unit,
+            formatPct(d.deltas[m.key], d.isBaseline),
+          ]);
+        }
+      }
+      const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "gf05-kitchen-design-metrics.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const data = await loadLayout();
+    renderAll(computeAllDesignsComparison(data));
+  </script>
+</body>
+</html>

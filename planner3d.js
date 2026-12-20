@@ -1,25 +1,564 @@
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/OrbitControls.js";
 
-function makeTileTexture(baseHex = "#36383b", groutHex = "#242629") {
+function makeFloorTexture(pal = {}, fallbackHex = "#36383b", fallbackGrout = "#242629") {
+  const style = pal.floorStyle || "tile";
+  const baseHex = pal.floorColor || fallbackHex;
+  const groutHex = pal.groutColor || fallbackGrout;
+  const S = 512;
   const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 256;
+  c.width = S;
+  c.height = S;
   const ctx = c.getContext("2d");
-  ctx.fillStyle = baseHex;
-  ctx.fillRect(0, 0, 256, 256);
 
-  // Subtle stone grain
-  for (let i = 0; i < 1800; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
-    const a = Math.random() * 0.05;
-    ctx.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`;
-    ctx.fillRect(x, y, 2, 2);
+  // Deterministic pseudo-random so textures look crisp & repeatable
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  if (style === "geo_patchwork") {
+    // Uploaded Ref #1: 16×16 = 256 unique 20cm tiles (3 per 60cm unit!) on a 2048×2048 canvas —
+    // light, airy predominantly white/off-white ground with bright varied mid-century geometric pops!
+    const GS = 2048;
+    c.width = GS;
+    c.height = GS;
+    const n = 16;
+    const cell = GS / n; // 128px per 20cm tile
+    const whites = ["#faf8f4", "#f5f2eb", "#f8f4ee", "#f3f5f3", "#faf2ee", "#f0efe9"];
+    const brights = [
+      "#f7d017", // vivid canary yellow
+      "#f2a900", // rich marigold
+      "#f25c66", // bright coral-pink
+      "#e63950", // punchy raspberry red
+      "#ff8566", // bright salmon-peach
+      "#00946d", // vivid emerald green
+      "#18b09a", // bright turquoise-teal
+      "#2d7dd2", // cobalt sky blue
+      "#f58220", // bright tangerine
+      "#f4b6a4", // soft blush
+      "#a8d5c2", // mint pastel
+      "#e8c97a", // warm butter
+      "#263747", // deep ink accent
+      "#b7aea3", // warm stone grey
+    ];
+
+    for (let r = 0; r < n; r++) {
+      for (let col = 0; col < n; col++) {
+        const x = col * cell;
+        const y = r * cell;
+        const pickW = () => whites[Math.floor(rand() * whites.length)];
+        const pickB = () => brights[Math.floor(rand() * brights.length)];
+
+        // Crisp light white/off-white base (~55% of each tile remains light!)
+        ctx.fillStyle = pickW();
+        ctx.fillRect(x, y, cell, cell);
+
+        // Rotate randomly in 90° steps for organic patchwork variety
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, cell, cell);
+        ctx.clip();
+        ctx.translate(x + cell / 2, y + cell / 2);
+        ctx.rotate((Math.floor(rand() * 4) * Math.PI) / 2);
+        ctx.translate(-cell / 2, -cell / 2);
+
+        const motif = Math.floor(rand() * 7);
+        if (motif === 0) {
+          // Sweeping quarter-circle arc + small bright corner wedge (leaves >50% white)
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.moveTo(0, 0); ctx.arc(0, 0, cell * 0.78, 0, Math.PI * 0.5); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = pickW();
+          ctx.beginPath();
+          ctx.moveTo(0, 0); ctx.arc(0, 0, cell * 0.44, 0, Math.PI * 0.5); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.moveTo(cell, cell); ctx.lineTo(cell * 0.52, cell); ctx.lineTo(cell, cell * 0.52); ctx.closePath(); ctx.fill();
+        } else if (motif === 1) {
+          // Diagonal split with one half pure white & one half two crisp bright triangles
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.moveTo(0, cell); ctx.lineTo(cell, cell); ctx.lineTo(cell, 0); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.moveTo(cell * 0.45, cell); ctx.lineTo(cell, cell * 0.45); ctx.lineTo(cell, cell); ctx.closePath(); ctx.fill();
+          if (rand() > 0.35) {
+            ctx.fillStyle = pickW();
+            ctx.beginPath();
+            ctx.arc(cell, cell, cell * 0.42, Math.PI, Math.PI * 1.5); ctx.lineTo(cell, cell); ctx.closePath(); ctx.fill();
+          }
+        } else if (motif === 2) {
+          // Playful overlapping concave curves (signature tile from photo!)
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.moveTo(0, 0); ctx.lineTo(cell * 0.65, 0);
+          ctx.quadraticCurveTo(cell * 0.25, cell * 0.35, 0, cell * 0.72);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.moveTo(cell, cell); ctx.lineTo(cell * 0.28, cell);
+          ctx.quadraticCurveTo(cell * 0.70, cell * 0.65, cell, cell * 0.25);
+          ctx.closePath(); ctx.fill();
+        } else if (motif === 3) {
+          // Light-dominant tile with a single bold geometric triangle + accent sliver
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.moveTo(0, cell); ctx.lineTo(cell * 0.72, cell); ctx.lineTo(0, cell * 0.32); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.moveTo(cell * 0.72, cell); ctx.lineTo(cell, cell); ctx.lineTo(cell, cell * 0.65); ctx.closePath(); ctx.fill();
+        } else if (motif === 4) {
+          // Half-circle sunrise in soft/bright tone + white cutout
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.arc(cell * 0.5, cell, cell * 0.52, Math.PI, 0); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.moveTo(0, 0); ctx.lineTo(cell * 0.42, 0); ctx.lineTo(0, cell * 0.42); ctx.closePath(); ctx.fill();
+        } else if (motif === 5) {
+          // Bold diagonal ribbon band across a white tile
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.moveTo(0, cell * 0.58); ctx.lineTo(cell * 0.58, 0);
+          ctx.lineTo(cell, 0); ctx.lineTo(0, cell); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.arc(cell, cell, cell * 0.46, Math.PI, Math.PI * 1.5); ctx.lineTo(cell, cell); ctx.closePath(); ctx.fill();
+        } else {
+          // Very airy mostly-white tile with two crisp small corner accents (keeps overall floor light!)
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.moveTo(0, 0); ctx.lineTo(cell * 0.48, 0); ctx.lineTo(0, cell * 0.48); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = pickB();
+          ctx.beginPath();
+          ctx.moveTo(cell, cell); ctx.lineTo(cell * 0.55, cell); ctx.lineTo(cell, cell * 0.55); ctx.closePath(); ctx.fill();
+        }
+
+        ctx.restore();
+        // Ultra-fine pale grout hairline between 20cm tiles
+        ctx.strokeStyle = "rgba(210,206,198,0.65)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
+      }
+    }
+  } else if (style === "dark_walnut_planks") {
+    // Uploaded Ref #2: Rich smoked dark walnut wide-plank hardwood
+    const tones = ["#3a281e", "#2c1e16", "#473225", "#32231a", "#261912", "#4e382a"];
+    const rows = 8;
+    const ph = S / rows;
+    for (let r = 0; r < rows; r++) {
+      const y = r * ph;
+      const splitX = ((r * 173 + 90) % (S - 120)) + 60;
+      const segs = [[0, splitX], [splitX, S - splitX]];
+      segs.forEach(([sx, sw], si) => {
+        ctx.fillStyle = tones[(r * 2 + si) % tones.length];
+        ctx.fillRect(sx, y, sw, ph);
+        // Fine horizontal wood grain streaks
+        for (let g = 0; g < 36; g++) {
+          const gy = y + rand() * ph;
+          ctx.fillStyle = rand() > 0.45 ? "rgba(15,8,4,0.16)" : "rgba(165,120,85,0.09)";
+          ctx.fillRect(sx, gy, sw, 1 + rand() * 2);
+        }
+        ctx.strokeStyle = "rgba(14,9,6,0.65)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(sx + 0.5, y + 0.5, sw - 1, ph - 1);
+      });
+    }
+  } else if (style === "venetian_terrazzo") {
+    // Uploaded Ref #3: Warm cream Venetian terrazzo with bold jewel/earth marble chips
+    ctx.fillStyle = "#efeae0";
+    ctx.fillRect(0, 0, S, S);
+    const chipCols = ["#c45b32", "#d89a2b", "#2a2d30", "#3a6b58", "#d66b5c", "#7c6b5d", "#b5a894", "#465f75", "#e2b857"];
+    for (let i = 0; i < 420; i++) {
+      const cx = rand() * S;
+      const cy = rand() * S;
+      const rad = 3 + rand() * (i < 95 ? 13 : 6);
+      const sides = 4 + Math.floor(rand() * 4);
+      ctx.fillStyle = chipCols[Math.floor(rand() * chipCols.length)];
+      ctx.beginPath();
+      for (let k = 0; k < sides; k++) {
+        const ang = (k / sides) * Math.PI * 2 + rand() * 0.4;
+        const rr = rad * (0.65 + rand() * 0.45);
+        const px = cx + Math.cos(ang) * rr;
+        const py = cy + Math.sin(ang) * rr;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = "rgba(190,182,168,0.4)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, S - 2, S - 2);
+  } else if (style === "herringbone") {
+    // Pale honey-oak herringbone parquet
+    ctx.fillStyle = "#c8ad86";
+    ctx.fillRect(0, 0, S, S);
+    const tones = ["#cfb48e", "#c3a57d", "#d8bf9b", "#ba9a70"];
+    const step = 64;
+    for (let y = -step; y < S + step; y += step) {
+      for (let x = -step; x < S + step; x += step) {
+        const odd = ((Math.round(x / step) + Math.round(y / step)) & 1) === 0;
+        ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
+        if (odd) {
+          ctx.fillRect(x, y, step, step * 0.5);
+          ctx.strokeStyle = "rgba(95,70,42,0.35)";
+          ctx.strokeRect(x, y, step, step * 0.5);
+          ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
+          ctx.fillRect(x, y + step * 0.5, step, step * 0.5);
+          ctx.strokeRect(x, y + step * 0.5, step, step * 0.5);
+        } else {
+          ctx.fillRect(x, y, step * 0.5, step);
+          ctx.strokeStyle = "rgba(95,70,42,0.35)";
+          ctx.strokeRect(x, y, step * 0.5, step);
+          ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
+          ctx.fillRect(x + step * 0.5, y, step * 0.5, step);
+          ctx.strokeRect(x + step * 0.5, y, step * 0.5, step);
+        }
+      }
+    }
+  } else if (style === "chevron_oak") {
+    // Warm brushed-oak French chevron parquet
+    ctx.fillStyle = "#bfa078";
+    ctx.fillRect(0, 0, S, S);
+    const tones = ["#c5a67e", "#b8966b", "#cfb38d", "#ad8a5f"];
+    const colW = 128;
+    const rowH = 42;
+    for (let cIdx = 0; cIdx < S / colW; cIdx++) {
+      const dir = cIdx % 2 === 0 ? 1 : -1;
+      const x0 = cIdx * colW;
+      for (let y = -colW; y < S + colW; y += rowH) {
+        ctx.fillStyle = tones[Math.floor(rand() * tones.length)];
+        ctx.beginPath();
+        if (dir === 1) {
+          ctx.moveTo(x0, y); ctx.lineTo(x0 + colW, y + 48); ctx.lineTo(x0 + colW, y + 48 + rowH); ctx.lineTo(x0, y + rowH);
+        } else {
+          ctx.moveTo(x0, y + 48); ctx.lineTo(x0 + colW, y); ctx.lineTo(x0 + colW, y + rowH); ctx.lineTo(x0, y + 48 + rowH);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "rgba(85,62,38,0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+  } else if (style === "hex_terracotta") {
+    // Perfectly periodic seamless terracotta hexagons — zero wrap seams!
+    // Exact periodic dimensions: cols (even) * 1.5 * r wide, rows * sqrt(3) * r tall
+    const r = 40;
+    const cols = 10; // even -> wraps horizontally with 0 seam!
+    const rows = 8;
+    const dx = r * 1.5; // 60
+    const dy = r * Math.sqrt(3); // 69.282
+    const W = Math.round(cols * dx); // 600
+    const H = Math.round(rows * dy); // 554
+    const dyExact = H / rows;
+    c.width = W;
+    c.height = H;
+
+    ctx.fillStyle = "#e2dbd0"; // warm lime grout
+    ctx.fillRect(0, 0, W, H);
+
+    const tones = ["#bf7454", "#b56949", "#c97f5e", "#a95f42", "#c37857", "#bc6f4f"];
+    // Pre-assign wrapped color table so edge-wrapped hexagons have IDENTICAL colors on opposite edges!
+    const toneGrid = Array.from({ length: rows }, () =>
+      Array.from({ length: cols }, () => tones[Math.floor(rand() * tones.length)])
+    );
+
+    const drawHex = (cx, cy, fillCol) => {
+      ctx.fillStyle = fillCol;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3;
+        const px = cx + (r - 2.6) * Math.cos(a);
+        const py = cy + (r - 2.6) * Math.sin(a);
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    for (let col = -1; col <= cols; col++) {
+      for (let row = -1; row <= rows; row++) {
+        const wc = ((col % cols) + cols) % cols;
+        const wr = ((row % rows) + rows) % rows;
+        const cx = col * dx;
+        const cy = row * dyExact + (wc % 2 ? dyExact / 2 : 0);
+        drawHex(cx, cy, toneGrid[wr][wc]);
+      }
+    }
+  } else if (style === "marble_porcelain") {
+    // Large-format 90×90cm honed Calacatta marble-effect porcelain slabs (2×2 slabs on 1024×1024)
+    const MS = 1024;
+    c.width = MS;
+    c.height = MS;
+    ctx.fillStyle = "#f4f2ee";
+    ctx.fillRect(0, 0, MS, MS);
+    // Subtle warm/cool mineral wash per slab
+    const slabTones = ["rgba(240,236,228,0.45)", "rgba(247,246,243,0.45)", "rgba(237,235,231,0.45)", "rgba(244,241,236,0.45)"];
+    for (let r = 0; r < 2; r++) {
+      for (let col = 0; col < 2; col++) {
+        ctx.fillStyle = slabTones[r * 2 + col];
+        ctx.fillRect(col * 512, r * 512, 512, 512);
+      }
+    }
+    // Organic diagonal soft-grey & warm-taupe Calacatta veining
+    const drawVein = (x0, y0, angle, len, width, color) => {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      let cx = x0, cy = y0;
+      ctx.moveTo(cx, cy);
+      const segs = 18;
+      for (let s = 0; s < segs; s++) {
+        const a = angle + (rand() - 0.5) * 0.65;
+        cx += Math.cos(a) * (len / segs);
+        cy += Math.sin(a) * (len / segs);
+        ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    };
+    for (let i = 0; i < 22; i++) {
+      const x0 = rand() * MS;
+      const y0 = rand() * MS;
+      const ang = 0.55 + (rand() - 0.5) * 0.4;
+      drawVein(x0, y0, ang, 320 + rand() * 480, 6 + rand() * 14, "rgba(175,172,166,0.16)");
+      drawVein(x0 + 4, y0 + 2, ang, 280 + rand() * 420, 1.5 + rand() * 2.5, "rgba(130,126,120,0.28)");
+      if (i % 3 === 0) {
+        drawVein(x0 - 3, y0 + 5, ang, 240 + rand() * 340, 1.2 + rand() * 1.8, "rgba(195,168,125,0.22)");
+      }
+    }
+    // Crisp ultra-fine rectified slab joints
+    ctx.strokeStyle = "rgba(196,192,184,0.65)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, 510, 510);
+    ctx.strokeRect(513, 1, 510, 510);
+    ctx.strokeRect(1, 513, 510, 510);
+    ctx.strokeRect(513, 513, 510, 510);
+  } else if (style === "cube_parquet") {
+    // Seamless periodic 3D tumbling-block cube parquet-effect vinyl (zero wrap seams!)
+    const r = 42;
+    const cols = 8; // even -> exact horizontal wrap!
+    const rows = 6;
+    const dx = r * 1.5; // 63
+    const dy = r * Math.sqrt(3); // 72.746
+    const W = Math.round(cols * dx); // 504
+    const H = Math.round(rows * dy); // 436
+    const dyExact = H / rows;
+    c.width = W;
+    c.height = H;
+    ctx.fillStyle = "#8a6845";
+    ctx.fillRect(0, 0, W, H);
+
+    const drawRhombus = (pts, baseCol, grainCol) => {
+      ctx.save();
+      ctx.beginPath();
+      pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.closePath();
+      ctx.fillStyle = baseCol;
+      ctx.fill();
+      ctx.clip();
+      // Subtle wood grain lines across each cube face
+      const minX = Math.min(...pts.map((p) => p[0]));
+      const maxX = Math.max(...pts.map((p) => p[0]));
+      const minY = Math.min(...pts.map((p) => p[1]));
+      const maxY = Math.max(...pts.map((p) => p[1]));
+      ctx.strokeStyle = grainCol;
+      ctx.lineWidth = 1;
+      for (let g = 0; g < 9; g++) {
+        const gy = minY + (g / 8) * (maxY - minY);
+        ctx.beginPath(); ctx.moveTo(minX, gy); ctx.lineTo(maxX, gy + (rand() - 0.5) * 4); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = "rgba(55,36,20,0.42)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+      ctx.closePath();
+      ctx.stroke();
+    };
+
+    for (let col = -1; col <= cols; col++) {
+      for (let row = -1; row <= rows; row++) {
+        const wc = ((col % cols) + cols) % cols;
+        const cx = col * dx;
+        const cy = row * dyExact + (wc % 2 ? dyExact / 2 : 0);
+        // 6 vertices of hexagon around (cx, cy)
+        const v = [];
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3;
+          v.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+        }
+        // 3 rhombic faces forming a 3D tumbling cube: Top (light honey oak), Left (mid oak), Right (deep walnut-oak)
+        drawRhombus([[cx, cy], v[3], v[4], v[5]], "#d6b88c", "rgba(140,100,55,0.14)");
+        drawRhombus([[cx, cy], v[1], v[2], v[3]], "#b58d5e", "rgba(85,55,28,0.16)");
+        drawRhombus([[cx, cy], v[5], v[0], v[1]], "#7e5c3b", "rgba(35,20,10,0.20)");
+      }
+    }
+  } else if (style === "clay_porcelain") {
+    // Uploaded Ref: Large-format 90×90cm velvety matte warm clay-terracotta porcelain slabs
+    const CS = 1024;
+    c.width = CS;
+    c.height = CS;
+    const baseSlabs = ["#c69376", "#c18e71", "#cb997c", "#be8b6e"];
+    for (let r = 0; r < 2; r++) {
+      for (let col = 0; col < 2; col++) {
+        const sx = col * 512;
+        const sy = r * 512;
+        ctx.fillStyle = baseSlabs[r * 2 + col];
+        ctx.fillRect(sx, sy, 512, 512);
+        // Soft velvety mineral cloud mottling (matching the exact plaster-clay warmth in the photo!)
+        for (let i = 0; i < 42; i++) {
+          const gx = sx + rand() * 512;
+          const gy = sy + rand() * 512;
+          const gr = 40 + rand() * 115;
+          const grad = ctx.createRadialGradient(gx, gy, 4, gx, gy, gr);
+          const warmLight = rand() > 0.45;
+          grad.addColorStop(0, warmLight ? "rgba(235,202,178,0.14)" : "rgba(135,84,58,0.12)");
+          grad.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(sx, sy, 512, 512);
+        }
+      }
+    }
+    // Fine velvety matte ceramic micro-texture
+    for (let i = 0; i < 4500; i++) {
+      ctx.fillStyle = rand() > 0.5 ? "rgba(255,235,220,0.045)" : "rgba(95,55,36,0.04)";
+      ctx.fillRect(rand() * CS, rand() * CS, 2, 2);
+    }
+    // Ultra-fine tonal hairline joints between large 90×90cm rectified slabs
+    ctx.strokeStyle = "rgba(155,108,84,0.48)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, 510, 510);
+    ctx.strokeRect(513, 1, 510, 510);
+    ctx.strokeRect(1, 513, 510, 510);
+    ctx.strokeRect(513, 513, 510, 510);
+  } else if (style === "concrete_slab") {
+    // Poured architectural concrete with organic troweling clouds, fine aggregate & expansion joints
+    const KS = 1024;
+    c.width = KS;
+    c.height = KS;
+    ctx.fillStyle = "#a2a09a";
+    ctx.fillRect(0, 0, KS, KS);
+    for (let i = 0; i < 95; i++) {
+      const gx = rand() * KS;
+      const gy = rand() * KS;
+      const gr = 45 + rand() * 140;
+      const grad = ctx.createRadialGradient(gx, gy, 5, gx, gy, gr);
+      const light = rand() > 0.5;
+      grad.addColorStop(0, light ? "rgba(220,218,212,0.14)" : "rgba(92,90,85,0.14)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, KS, KS);
+    }
+    for (let i = 0; i < 5000; i++) {
+      ctx.fillStyle = rand() > 0.5 ? "rgba(245,245,242,0.06)" : "rgba(65,64,60,0.07)";
+      ctx.fillRect(rand() * KS, rand() * KS, 2, 2);
+    }
+    // Crisp architectural saw-cut expansion joints (1.2m × 1.2m grid)
+    ctx.strokeStyle = "rgba(75,74,70,0.38)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, 510, 510);
+    ctx.strokeRect(513, 1, 510, 510);
+    ctx.strokeRect(1, 513, 510, 510);
+    ctx.strokeRect(513, 513, 510, 510);
+  } else if (style === "checkerboard") {
+    // Parisian marble cream & charcoal checkerboard
+    const n = 4;
+    const cell = S / n;
+    for (let r = 0; r < n; r++) {
+      for (let col = 0; col < n; col++) {
+        const dark = (r + col) % 2 === 0;
+        ctx.fillStyle = dark ? "#2e343c" : "#eee8dc";
+        ctx.fillRect(col * cell, r * cell, cell, cell);
+        // Subtle marble veining
+        ctx.strokeStyle = dark ? "rgba(255,255,255,0.06)" : "rgba(120,110,95,0.08)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(col * cell + rand() * cell, r * cell);
+        ctx.lineTo(col * cell + rand() * cell, (r + 1) * cell);
+        ctx.stroke();
+      }
+    }
+  } else if (style === "microcement") {
+    // Seamless poured troweled warm microcement
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 65; i++) {
+      const gx = rand() * S;
+      const gy = rand() * S;
+      const gr = 35 + rand() * 85;
+      const grad = ctx.createRadialGradient(gx, gy, 2, gx, gy, gr);
+      const light = rand() > 0.5;
+      grad.addColorStop(0, light ? "rgba(255,252,245,0.09)" : "rgba(70,65,58,0.08)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, S, S);
+    }
+  } else if (style === "flagstone") {
+    // Large-format pale honed limestone flagstones (staggered ashlar)
+    const tones = ["#dcd5c7", "#d3cbbd", "#e1dacd", "#cfc7b8"];
+    const blocks = [
+      [0, 0, 280, 256], [280, 0, 232, 256],
+      [0, 256, 190, 256], [190, 256, 322, 256],
+    ];
+    blocks.forEach(([x, y, w, h], i) => {
+      ctx.fillStyle = tones[i % tones.length];
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "#b8b0a0";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    });
+    for (let i = 0; i < 1800; i++) {
+      ctx.fillStyle = rand() > 0.5 ? "rgba(255,255,255,0.06)" : "rgba(100,90,75,0.05)";
+      ctx.fillRect(rand() * S, rand() * S, 2, 2);
+    }
+  } else if (style === "encaustic_green") {
+    // Deep forest-green & cream geometric encaustic tiles
+    const n = 4;
+    const cell = S / n;
+    for (let r = 0; r < n; r++) {
+      for (let col = 0; col < n; col++) {
+        const x = col * cell;
+        const y = r * cell;
+        ctx.fillStyle = "#ece7db";
+        ctx.fillRect(x, y, cell, cell);
+        ctx.fillStyle = "#355446";
+        ctx.beginPath();
+        ctx.moveTo(x + cell / 2, y + 8);
+        ctx.lineTo(x + cell - 8, y + cell / 2);
+        ctx.lineTo(x + cell / 2, y + cell - 8);
+        ctx.lineTo(x + 8, y + cell / 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#c89c52";
+        ctx.beginPath();
+        ctx.arc(x + cell / 2, y + cell / 2, cell * 0.12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(120,125,115,0.35)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, cell - 2, cell - 2);
+      }
+    }
+  } else {
+    // Classic stone/slate tile (Baseline)
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2400; i++) {
+      const a = rand() * 0.05;
+      ctx.fillStyle = rand() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`;
+      ctx.fillRect(rand() * S, rand() * S, 3, 3);
+    }
+    ctx.strokeStyle = groutHex;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, S - 6, S - 6);
   }
-  ctx.strokeStyle = groutHex;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(2, 2, 252, 252);
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
@@ -103,6 +642,7 @@ export class Planner3D {
       cutawayWalls: true,
       showWallCabs: true,
       showExtras: true,
+      cornerOpen: false,
       showGrid: false,
       sunOn: true,
       lightMode: "bright", // "bright" | "dim" | "off"
@@ -151,11 +691,12 @@ export class Planner3D {
     this.controls.update();
 
     // Lighting: controllable Sunlight + 3-mode Room Lighting (Bright / Dim / Off)
-    this.hemiLight = new THREE.HemisphereLight("#eaf4ff", "#4a433b", 0.92);
+    this.hemiLight = new THREE.HemisphereLight("#edf5ff", "#d6ccc0", 0.95);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight("#fff5e4", 1.35);
-    this.sunLight.position.set(10.5, 7.2, 2.6);
+    // Primary East-southeast daylight sun pouring through the 3.05m garden slider
+    this.sunLight = new THREE.DirectionalLight("#fff5e4", 1.40);
+    this.sunLight.position.set(10.5, 6.2, 2.4);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 1;
@@ -166,6 +707,17 @@ export class Planner3D {
     this.sunLight.shadow.camera.bottom = -7;
     this.sunLight.shadow.bias = -0.0008;
     this.scene.add(this.sunLight);
+
+    // Indirect daylight bounce off the sandstone patio & floor upward onto the painted ceiling & undersides
+    this.daylightBounce = new THREE.DirectionalLight("#fff7eb", 0.85);
+    this.daylightBounce.position.set(6.5, -4.0, 2.0);
+    this.daylightBounce.target.position.set(2.4, 2.78, 2.0);
+    this.scene.add(this.daylightBounce, this.daylightBounce.target);
+
+    // Soft sky-scatter fill entering through the 3.05m East glass slider (illuminates ceiling naturally near garden)
+    this.gardenFill = new THREE.PointLight("#f3f8ff", 1.15, 11.0, 1.35);
+    this.gardenFill.position.set(4.85, 1.45, 2.0);
+    this.scene.add(this.gardenFill);
 
     // Ceiling recessed downlight grid (12 visible ceiling spots + 4 interior light pools)
     this.ceilingGroup = new THREE.Group();
@@ -214,9 +766,9 @@ export class Planner3D {
           color: "#fffbeb", emissive: "#fff3c4", emissiveIntensity: 1.5, roughness: 0.2,
         });
         const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.015, 16), rimMat);
-        rim.position.set(x, 2.69, z);
+        rim.position.set(x, 2.77, z);
         const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.018, 16), bulbMat);
-        bulb.position.set(x, 2.685, z);
+        bulb.position.set(x, 2.765, z);
         this.ceilingGroup.add(rim, bulb);
         this.ceilingSpots.push(bulbMat);
       }
@@ -228,8 +780,11 @@ export class Planner3D {
     const mode = this.options.lightMode; // "bright" | "dim" | "off"
 
     this.scene.background = new THREE.Color(sun ? "#1b2430" : "#0b0e14");
-    this.sunLight.intensity = sun ? 1.35 : 0.0;
-    this.hemiLight.intensity = sun ? 0.85 : (mode === "off" ? 0.12 : 0.22);
+    this.sunLight.intensity = sun ? 1.40 : 0.0;
+    this.daylightBounce.intensity = sun ? 0.85 : (mode === "bright" ? 0.35 : (mode === "dim" ? 0.12 : 0.0));
+    this.gardenFill.intensity = sun ? 1.15 : 0.0;
+    this.hemiLight.groundColor.set(sun ? "#d6ccc0" : (mode === "off" ? "#1e2228" : "#7c7064"));
+    this.hemiLight.intensity = sun ? 0.95 : (mode === "off" ? 0.12 : 0.32);
 
     const ptIntensity = mode === "bright" ? 1.15 : (mode === "dim" ? 0.28 : 0.0);
     const ptColor = mode === "dim" ? "#ffbe73" : "#fff6e8";
@@ -258,33 +813,88 @@ export class Planner3D {
   }
 
   _buildGardenBackdrop() {
-    // Subtle ground surround + timber deck + actual South Garden Boundary Wall at z = 5.30m
+    // Lawn ground plane below lowered sandstone decking (-0.34m) + South & North garden boundary walls + full custom sandstone decking
+    const deckY = -0.34; // Two 170mm steps down from kitchen FFL (0.00m)
+
     const lawn = new THREE.Mesh(
-      new THREE.PlaneGeometry(36, 36),
+      new THREE.PlaneGeometry(40, 40),
       new THREE.MeshStandardMaterial({ color: "#3d5438", roughness: 0.95 })
     );
     lawn.rotation.x = -Math.PI / 2;
-    lawn.position.set(6, -0.14, 2.5);
+    lawn.position.set(7.5, deckY - 0.04, 0.8);
     lawn.receiveShadow = true;
     this.envGroup.add(lawn);
 
-    const deck = new THREE.Mesh(
-      new THREE.BoxGeometry(3.35, 0.1, 5.05),
-      new THREE.MeshStandardMaterial({ map: makeSandstoneTexture(), roughness: 0.88 })
-    );
-    deck.position.set(7.22, -0.07, 2.75);
-    deck.receiveShadow = true;
-    this.envGroup.add(deck);
+    // Full beige sandstone decking polygon matching architectural site plan (extending North to y=-4.10m & South to y=5.24m)
+    const deckPts = [
+      [5.44, 5.24],
+      [5.44, -0.45],
+      [6.30, -0.45],
+      [6.30, -3.20],
+      [5.44, -3.20],
+      [5.44, -4.10],
+      [9.25, -4.10],
+      [9.25, -0.75],
+      [8.65, -0.55],
+      [8.55, 0.45],
+      [8.30, 1.85],
+      [8.05, 3.35],
+      [8.15, 5.24],
+    ];
+    const deckShape = new THREE.Shape();
+    deckPts.forEach(([x, y], i) => {
+      if (i === 0) deckShape.moveTo(x, -y);
+      else deckShape.lineTo(x, -y);
+    });
+    deckShape.closePath();
 
-    // South Garden Boundary Wall (from 1:100 site plan at y = 5.30m)
-    const gardenWall = new THREE.Mesh(
-      new THREE.BoxGeometry(4.2, 1.85, 0.22),
-      new THREE.MeshStandardMaterial({ color: "#6e655c", roughness: 0.9 })
-    );
-    gardenWall.position.set(7.5, 0.82, 5.36);
-    gardenWall.castShadow = true;
-    gardenWall.receiveShadow = true;
-    this.envGroup.add(gardenWall);
+    const sandTex = makeSandstoneTexture();
+    sandTex.repeat.set(0.45, 0.45);
+    const sandMat = new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.86 });
+    const deckGeo = new THREE.ExtrudeGeometry(deckShape, { depth: 0.12, bevelEnabled: false });
+    const deckMesh = new THREE.Mesh(deckGeo, sandMat);
+    deckMesh.rotation.x = -Math.PI / 2;
+    deckMesh.position.y = deckY - 0.12;
+    deckMesh.receiveShadow = true;
+    this.envGroup.add(deckMesh);
+
+    // Subtle exterior render volume for adjacent North bay projection (x=5.44..6.30, y=-3.20..-0.45)
+    const bayMat = new THREE.MeshStandardMaterial({ color: "#e8e4da", roughness: 0.9, transparent: true, opacity: 0.55 });
+    const bayMesh = new THREE.Mesh(new THREE.BoxGeometry(0.86, 2.75, 2.75), bayMat);
+    bayMesh.position.set(5.87, 1.10, -1.825);
+    this.envGroup.add(bayMesh);
+
+    // Low curved sandstone garden retaining wall along East edge of decking
+    const retMat = new THREE.MeshStandardMaterial({ color: "#b5a895", roughness: 0.9 });
+    const eastSegs = [
+      [9.25, -4.10, 9.25, -0.75],
+      [8.55, 0.45, 8.30, 1.85],
+      [8.30, 1.85, 8.05, 3.35],
+      [8.05, 3.35, 8.15, 5.24],
+    ];
+    for (const [x1, y1, x2, y2] of eastSegs) {
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      const ang = Math.atan2(y2 - y1, x2 - x1);
+      const wMesh = new THREE.Mesh(new THREE.BoxGeometry(len, 0.42, 0.20), retMat);
+      wMesh.position.set((x1 + x2) / 2, deckY + 0.21, (y1 + y2) / 2);
+      wMesh.rotation.y = -ang;
+      wMesh.castShadow = true;
+      wMesh.receiveShadow = true;
+      this.envGroup.add(wMesh);
+    }
+
+    // South Garden Boundary Wall (y = 5.30m) & North Boundary Wall (y = -4.18m)
+    const wallMat = new THREE.MeshStandardMaterial({ color: "#6e655c", roughness: 0.9 });
+    const southWall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.85, 0.22), wallMat);
+    southWall.position.set(7.4, deckY + 0.92, 5.34);
+    southWall.castShadow = true;
+    southWall.receiveShadow = true;
+    this.envGroup.add(southWall);
+
+    const northWall = new THREE.Mesh(new THREE.BoxGeometry(4.1, 1.65, 0.18), wallMat);
+    northWall.position.set(7.35, deckY + 0.82, -4.18);
+    northWall.receiveShadow = true;
+    this.envGroup.add(northWall);
   }
 
   resize() {
@@ -316,7 +926,7 @@ export class Planner3D {
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       raycaster.setFromCamera(pointer, this.camera);
-      const hits = raycaster.intersectObjects(this.itemsGroup.children, true);
+      const hits = raycaster.intersectObjects(this.itemsGroup.children.filter((c) => c.visible), true);
       if (hits.length > 0) {
         let obj = hits[0].object;
         while (obj && !obj.userData.itemId) obj = obj.parent;
@@ -351,6 +961,24 @@ export class Planner3D {
     if (key === "showExtras") {
       for (const [, grp] of this.itemMeshes) {
         if (grp.userData.isExtra) grp.visible = val;
+      }
+    }
+    if (key === "cornerOpen") {
+      for (const [, grp] of this.itemMeshes) {
+        if (grp.userData.bifoldLeaf1 && grp.userData.bifoldLeaf2) {
+          // 2-part bi-fold corner door: Leaf 1 swings out 95°, Leaf 2 folds back 155° against Leaf 1
+          grp.userData.bifoldLeaf1.rotation.y = val ? -Math.PI * 0.52 : 0;
+          grp.userData.bifoldLeaf2.rotation.y = val ? Math.PI * 0.86 : 0;
+        }
+        if (grp.userData.cornerCarousel) {
+          grp.userData.cornerCarousel.rotation.y = val ? Math.PI * 0.35 : 0;
+        }
+        if (grp.userData.cornerDoorPivot) {
+          grp.userData.cornerDoorPivot.rotation.y = val ? -Math.PI * 0.58 : 0;
+        }
+        if (grp.userData.cornerTrays) {
+          grp.userData.cornerTrays.position.z = val ? -0.32 : 0;
+        }
       }
     }
     if (key === "sunOn" || key === "lightMode") {
@@ -452,13 +1080,14 @@ export class Planner3D {
     const floorGeo = new THREE.ShapeGeometry(shape);
     const fCol = pal.floorColor || this.data.meta?.floorColor || "#36383b";
     const groutCol = pal.groutColor || "#242629";
-    const tileTex = makeTileTexture(fCol, groutCol);
+    const tileTex = makeFloorTexture(pal, fCol, groutCol);
     const tileSize = pal.floorTileSize || this.data.meta?.floorTileSize || 0.45;
-    tileTex.repeat.set(1 / tileSize, 1 / tileSize);
+    const aspect = (tileTex.image && tileTex.image.height) ? (tileTex.image.width / tileTex.image.height) : 1;
+    tileTex.repeat.set(1 / tileSize, aspect / tileSize);
     const floorMat = new THREE.MeshStandardMaterial({
       map: tileTex,
-      roughness: 0.74,
-      metalness: 0.04,
+      roughness: pal.floorRoughness !== undefined ? pal.floorRoughness : 0.68,
+      metalness: pal.floorMetalness || 0.04,
       side: THREE.DoubleSide,
     });
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
@@ -467,12 +1096,117 @@ export class Planner3D {
     floorMesh.receiveShadow = true;
     this.roomGroup.add(floorMesh);
 
-    // Subtle sub-floor slab thickness
-    const slabGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false });
-    const slabMesh = new THREE.Mesh(slabGeo, new THREE.MeshStandardMaterial({ color: "#2b3036", roughness: 0.9 }));
+    // Render architectural splashbacks (brushed stainless, toughened glass, or matching stone)
+    if (pal?.splashback && variant?.items) {
+      const sb = pal.splashback;
+      let mat;
+      if (sb.style === "stainless") {
+        mat = new THREE.MeshStandardMaterial({ color: sb.color || "#cfd5db", metalness: 0.78, roughness: 0.28 });
+      } else if (sb.style === "glass") {
+        mat = new THREE.MeshStandardMaterial({ color: sb.color || "#dbe4ec", metalness: 0.16, roughness: 0.06 });
+      } else {
+        mat = new THREE.MeshStandardMaterial({ color: sb.color || "#ece6dc", metalness: 0.04, roughness: 0.36 });
+      }
+
+      const addPanel = (w, h, d, cx, cy, cz) => {
+        if (w <= 0.05 || h <= 0.05) return;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(cx, cy, cz);
+        m.receiveShadow = true;
+        this.roomGroup.add(m);
+      };
+
+      const southTalls = variant.items.filter((it) => it.category === "tall_cabinet" && it.cy > 3.2);
+      const hasTallAt = (x0, x1) =>
+        southTalls.some((t) => {
+          const tx0 = t.cx - t.w / 2 + 0.04;
+          const tx1 = t.cx + t.w / 2 - 0.04;
+          return Math.max(x0, tx0) < Math.min(x1, tx1);
+        });
+
+      // 1. West wall splashback (behind sink/cook run, starting right after West tall unit up to y = 3.93)
+      const westTalls = variant.items.filter((it) => it.category === "tall_cabinet" && it.cx < 0.8 && it.cy < 2.6);
+      const westStartY = westTalls.length ? Math.max(...westTalls.map((t) => t.cy + t.w / 2)) : 1.09;
+      const westLen = Math.max(0, 3.92 - westStartY);
+      if (westLen > 0.2) {
+        addPanel(0.014, 0.98, westLen, 0.012, 0.90 + 0.49, westStartY + westLen / 2);
+      }
+
+      // 2. South wall under stained-glass windows (x = 0.00..2.53): 38cm upstand stopping dead-flush at sill 1.28m
+      addPanel(0.22, 0.38, 0.014, 0.11, 1.09, 3.922);
+      addPanel(1.255, 0.38, 0.014, 0.848, 1.09, 4.048);
+      addPanel(0.424, 0.38, 0.014, 1.688, 1.09, 3.922);
+      addPanel(0.63, 0.38, 0.014, 2.215, 1.09, 4.048);
+
+      // 3. South deep alcove east of East stained-glass window (x = 2.53..4.225, y = 4.048): full 76cm splashback where no tall unit
+      const segs = [];
+      let cur = 2.53;
+      const sortedTalls = southTalls
+        .map((t) => [Math.max(2.53, t.cx - t.w / 2), Math.min(4.225, t.cx + t.w / 2)])
+        .filter(([a, b]) => b > a)
+        .sort((a, b) => a[0] - b[0]);
+      for (const [a, b] of sortedTalls) {
+        if (a > cur + 0.05) segs.push([cur, a]);
+        cur = Math.max(cur, b);
+      }
+      if (4.225 > cur + 0.05) segs.push([cur, 4.225]);
+      for (const [a, b] of segs) {
+        addPanel(b - a, 0.76, 0.014, (a + b) / 2, 0.90 + 0.38, 4.048);
+      }
+
+      // 4. SE return wall (x = 4.225..5.125, y = 3.922): full 76cm splashback if no tall pantry/oven tower there
+      if (!hasTallAt(4.25, 5.10)) {
+        addPanel(0.90, 0.76, 0.014, 4.675, 0.90 + 0.38, 3.922);
+      }
+    }
+
+    // Subtle sub-floor slab thickness (extends down to lowered deck level -0.34m so kitchen plinth sits solid!)
+    const slabGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.36, bevelEnabled: false });
+    const slabMesh = new THREE.Mesh(slabGeo, new THREE.MeshStandardMaterial({ color: "#3b3f46", roughness: 0.9 }));
     slabMesh.rotation.x = Math.PI / 2;
     slabMesh.position.y = -0.002;
     this.roomGroup.add(slabMesh);
+
+    // Variant-aware exterior sandstone steps down from kitchen doors (0.00m -> -0.17m -> -0.34m deck!)
+    const isBaseline = this.data?.activeVariant === "existing";
+    const stepMat = new THREE.MeshStandardMaterial({ map: makeSandstoneTexture(), roughness: 0.82 });
+    const riserMat = new THREE.MeshStandardMaterial({ color: "#b6a996", roughness: 0.9 });
+    if (isBaseline) {
+      // Existing single-door stepped landing at y = 2.48 .. 3.58 (0.00m -> -0.17m -> -0.34m deck)
+      const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.17, 1.06), stepMat);
+      s1.position.set(5.68, -0.255, 3.03);
+      s1.castShadow = true;
+      s1.receiveShadow = true;
+      const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.04, 1.28), riserMat);
+      s2.position.set(5.86, -0.32, 3.03);
+      s2.receiveShadow = true;
+      this.roomGroup.add(s1, s2);
+    } else if (this.data?.activeVariant !== "blank_shell_extension") {
+      // Prospective designs: Full-width double sandstone step down across entire 3.05m minimal glass slider (y = 0.42 .. 3.55)!
+      const tread1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.225, 3.16), stepMat);
+      tread1.position.set(5.65, -0.34 + 0.1125, 1.985);
+      tread1.castShadow = true;
+      tread1.receiveShadow = true;
+      const tread2 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.11, 3.16), stepMat);
+      tread2.position.set(6.07, -0.34 + 0.055, 1.985);
+      tread2.castShadow = true;
+      tread2.receiveShadow = true;
+      this.roomGroup.add(tread1, tread2);
+    }
+
+    // Interior painted ceiling slab: same -PI/2 rotation as floor so it aligns 100% over (0..5.44, 0..4.06),
+    // with BackSide facing downward into the room (invisible from above, clearly visible from parallel/below!)
+    const ceilCol = pal.ceilingColor || "#f5f4f0";
+    const ceilMat = new THREE.MeshStandardMaterial({
+      color: ceilCol,
+      roughness: 0.88,
+      metalness: 0.0,
+      side: THREE.BackSide,
+    });
+    const ceilMesh = new THREE.Mesh(floorGeo, ceilMat);
+    ceilMesh.rotation.x = -Math.PI / 2;
+    ceilMesh.position.y = H;
+    this.roomGroup.add(ceilMesh);
 
     // Wall materials (supports per-direction accent wall colors!)
     const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.88 });
@@ -698,13 +1432,17 @@ export class Planner3D {
       const grp = this._buildItemMesh(item);
       grp.position.set(item.cx, item.z || 0, item.cy);
       grp.rotation.y = -THREE.MathUtils.degToRad(item.rot || 0);
+      const isExtra =
+        !!item.isExtra ||
+        item.category === "seating" ||
+        ["chair", "counter_chair", "lounge_counter_chair", "stool"].includes(item.subType);
       grp.userData.itemId = item.id;
       grp.userData.category = item.category;
-      grp.userData.isExtra = !!item.isExtra;
+      grp.userData.isExtra = isExtra;
       if (item.category === "wall_cabinet") {
         grp.visible = this.options.showWallCabs;
       }
-      if (item.isExtra) {
+      if (isExtra) {
         grp.visible = this.options.showExtras;
       }
       this.itemsGroup.add(grp);
@@ -866,18 +1604,20 @@ export class Planner3D {
     }
 
     if (item.subType === "combi_oven_base") {
-      // Built-in Combi-Microwave Oven under worktop + warming drawer below
+      // Compact 45cm built-in Combi-Microwave Oven under worktop + matching handleless lower storage drawer
       const plinth = 0.12;
       const wtThick = 0.038;
       addBox(w - 0.02, plinth, d - 0.06, 0, plinth / 2, 0.025, darkTrimMat);
       addBox(w, h - plinth - wtThick, d, 0, plinth + (h - plinth - wtThick) / 2, 0, bodyMat);
       addBox(w + 0.02, wtThick, d + 0.025, 0, h - wtThick / 2, -0.008, worktopMat);
       const glassDoorMat = new THREE.MeshStandardMaterial({ color: "#14171c", roughness: 0.12, metalness: 0.45 });
-      addBox(w - 0.03, 0.44, 0.024, 0, 0.58, -d / 2 - 0.008, metalMat);
-      addBox(w - 0.09, 0.34, 0.02, 0, 0.57, -d / 2 - 0.018, glassDoorMat);
-      addBox(w - 0.14, 0.018, 0.03, 0, 0.74, -d / 2 - 0.032, metalMat);
-      // Warming drawer below
-      addBox(w - 0.03, 0.18, 0.022, 0, 0.24, -d / 2 - 0.008, glassDoorMat);
+      const drawerMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(baseColor).multiplyScalar(0.95), roughness: 0.5 });
+      // Upper 44cm combi-microwave (y = 0.39 .. 0.83)
+      addBox(w - 0.03, 0.44, 0.024, 0, 0.61, -d / 2 - 0.008, metalMat);
+      addBox(w - 0.09, 0.34, 0.02, 0, 0.60, -d / 2 - 0.018, glassDoorMat);
+      addBox(w - 0.14, 0.018, 0.03, 0, 0.77, -d / 2 - 0.032, metalMat);
+      // Matching handleless storage drawer below (y = 0.13 .. 0.37)
+      addBox(w - 0.016, 0.24, 0.022, 0, 0.25, -d / 2 - 0.008, drawerMat);
       return g;
     }
 
@@ -974,13 +1714,14 @@ export class Planner3D {
         const hoodBot = 1.65 - baseZ; // 750mm above worktop (real spec!)
         const hoodH = 0.24;
         const cw = item.canopyWidth || (w + 0.10);
+        const cxOff = item.canopyOffsetX || 0;
         const cd = 0.56;
         // Lower capture canopy + visible underside baffle filter plate
-        addBox(cw, hoodH, cd, 0, hoodBot + hoodH / 2, 0.02, steelHood);
-        addBox(cw - 0.10, 0.02, cd - 0.10, 0, hoodBot + 0.008, 0.02, baffleMat);
+        addBox(cw, hoodH, cd, cxOff, hoodBot + hoodH / 2, 0.02, steelHood);
+        addBox(cw - 0.10, 0.02, cd - 0.10, cxOff, hoodBot + 0.008, 0.02, baffleMat);
         // Slim vertical stainless chimney flue up to ceiling
         const flueH = Math.max(0.3, ceilH - (1.65 + hoodH));
-        addBox(0.34, flueH, 0.28, 0, hoodBot + hoodH + flueH / 2, 0.14, steelHood);
+        addBox(0.36, flueH, 0.28, cxOff, hoodBot + hoodH + flueH / 2, 0.14, steelHood);
       }
       return g;
     }
@@ -1016,12 +1757,95 @@ export class Planner3D {
       return g;
     }
 
+    if (item.subType === "wall_mirror") {
+      // Architectural framed silver mirror (clean metallic silver finish)
+      const frameMat = new THREE.MeshStandardMaterial({ color: item.color || "#3a3530", roughness: 0.35, metalness: 0.65 });
+      const silverMat = new THREE.MeshStandardMaterial({ color: "#dce3ea", roughness: 0.08, metalness: 0.92 });
+      addBox(w, h, d, 0, h / 2, 0, frameMat);
+      addBox(w - 0.04, h - 0.04, 0.008, 0, h / 2, -d / 2 - 0.003, silverMat);
+      return g;
+    }
+
     if (item.subType === "ceiling_beam") {
-      // Structural RSJ downstand ceiling beam painted to match active variant wall color
+      // Structural RSJ downstand ceiling beam painted to match active variant ceiling/wall color
       const variant = this.data?.variants?.[this.data?.activeVariant];
-      const beamCol = variant?.palette?.wallColor || item.color || this.data?.meta?.wallColor || "#e7e8cf";
-      const beamMat = new THREE.MeshStandardMaterial({ color: beamCol, roughness: 0.86 });
+      const beamCol = variant?.palette?.ceilingColor || variant?.palette?.wallColor || item.color || this.data?.meta?.wallColor || "#e7e8cf";
+      const beamMat = new THREE.MeshStandardMaterial({ color: beamCol, roughness: 0.88 });
       addBox(w, h, d, 0, h / 2, 0, beamMat);
+      return g;
+    }
+
+    if (item.subType === "corner_cabinet") {
+      // Standard 900×900mm L-shaped corner base cabinet with 2-part hinged bi-fold door & 2-tier 360° carousel!
+      const plinth = 0.12;
+      const topT = 0.04;
+      const bodyH = h - plinth - topT;
+      const innerMat = new THREE.MeshStandardMaterial({ color: "#e5e3dc", roughness: 0.72 });
+      const doorMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(baseColor).multiplyScalar(0.96), roughness: 0.48 });
+
+      // L-shape cutout on the inner NE corner (x > 0.60 - w/2, z < d/2 - 0.60 -> i.e. inner 300×300mm notch)
+      const notch = Math.min(0.32, Math.max(0.24, Math.min(w, d) - 0.58));
+      const legX = w - notch; // West leg depth along X (~0.60m)
+      const legZ = d - notch; // South leg depth along Z (~0.60m)
+
+      // L-shaped worktop (two flush overlapping slabs)
+      addBox(w + 0.01, topT, legZ + 0.01, 0, h - topT / 2, d / 2 - legZ / 2, worktopMat);
+      addBox(legX + 0.01, topT, notch + 0.01, -w / 2 + legX / 2, h - topT / 2, -d / 2 + notch / 2, worktopMat);
+
+      // L-shaped plinth
+      addBox(w - 0.02, plinth, legZ - 0.04, 0, plinth / 2, d / 2 - legZ / 2 + 0.02, darkTrimMat);
+      addBox(legX - 0.04, plinth, notch, -w / 2 + legX / 2 - 0.02, plinth / 2, -d / 2 + notch / 2, darkTrimMat);
+
+      // Hollow interior carcass (South back wall, West back wall, East end panel, North end panel, L-bottom floor)
+      addBox(w, bodyH, 0.024, 0, plinth + bodyH / 2, d / 2 - 0.012, innerMat); // South back
+      addBox(0.024, bodyH, d, -w / 2 + 0.012, plinth + bodyH / 2, 0, innerMat); // West back
+      addBox(0.024, bodyH, legZ, w / 2 - 0.012, plinth + bodyH / 2, d / 2 - legZ / 2, bodyMat); // East side
+      addBox(legX, bodyH, 0.024, -w / 2 + legX / 2, plinth + bodyH / 2, -d / 2 + 0.012, bodyMat); // North side
+      addBox(w, 0.024, legZ, 0, plinth + 0.012, d / 2 - legZ / 2, innerMat); // Bottom S
+      addBox(legX, 0.024, notch, -w / 2 + legX / 2, plinth + 0.012, -d / 2 + notch / 2, innerMat); // Bottom NW
+
+      // 2-Tier 360° Carousel / Lazy Susan inside the L-corner
+      const carousel = new THREE.Group();
+      carousel.position.set(-w / 2 + legX * 0.62, plinth, d / 2 - legZ * 0.62);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, bodyH - 0.04, 12), metalMat);
+      pole.position.y = bodyH / 2;
+      carousel.add(pole);
+      const trayMat = new THREE.MeshStandardMaterial({ color: "#f3f4f6", roughness: 0.4 });
+      const radius = Math.min(legX, legZ) * 0.56;
+      for (const ty of [0.16, 0.46]) {
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.018, 28, 1, false, 0, Math.PI * 1.5), trayMat);
+        disc.position.y = ty;
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.008, 6, 24, Math.PI * 1.5), metalMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = ty + 0.028;
+        carousel.add(disc, rim);
+      }
+      carousel.rotation.y = this.options.cornerOpen ? Math.PI * 0.35 : 0;
+      g.add(carousel);
+      g.userData.cornerCarousel = carousel;
+
+      // 2-PART BI-FOLD DOOR meeting at the inner 90° corner (x = -w/2 + legX, z = d/2 - legZ)
+      // Leaf 1 hinged at East outer corner (x = +w/2, z = d/2 - legZ), runs West by `notch`
+      const leaf1 = new THREE.Group();
+      leaf1.position.set(w / 2, plinth + bodyH / 2, d / 2 - legZ);
+      const l1Mesh = new THREE.Mesh(new THREE.BoxGeometry(notch - 0.008, bodyH - 0.012, 0.022), doorMat);
+      l1Mesh.position.set(-notch / 2, 0, -0.011);
+      leaf1.add(l1Mesh);
+
+      // Leaf 2 hinged to the free West edge of Leaf 1 (x = -notch, z = 0), runs North (-Z) by `notch`
+      const leaf2 = new THREE.Group();
+      leaf2.position.set(-notch, 0, 0);
+      const l2Mesh = new THREE.Mesh(new THREE.BoxGeometry(0.022, bodyH - 0.012, notch - 0.008), doorMat);
+      l2Mesh.position.set(0.011, 0, -notch / 2);
+      leaf2.add(l2Mesh);
+      leaf1.add(leaf2);
+
+      leaf1.rotation.y = this.options.cornerOpen ? -Math.PI * 0.52 : 0;
+      leaf2.rotation.y = this.options.cornerOpen ? Math.PI * 0.86 : 0;
+      g.add(leaf1);
+      g.userData.bifoldLeaf1 = leaf1;
+      g.userData.bifoldLeaf2 = leaf2;
+
       return g;
     }
 
@@ -1139,6 +1963,49 @@ export class Planner3D {
       addBox(w - 0.03, 0.60, 0.026, 0, oy, -d / 2 - 0.008, metalMat);
       addBox(w - 0.09, 0.45, 0.022, 0, oy - 0.03, -d / 2 - 0.018, glassDoorMat);
       addBox(w - 0.14, 0.022, 0.036, 0, oy + 0.18, -d / 2 - 0.038, metalMat);
+      return g;
+    }
+
+    if (item.subType === "combi_tower") {
+      // 600mm floor-to-ceiling tower with eye-level 45cm combi-microwave + full-depth upper & lower cupboards
+      const plinth = 0.12;
+      addBox(w, plinth, d - 0.05, 0, plinth / 2, 0.025, darkTrimMat);
+      addBox(w, h - plinth, d, 0, plinth + (h - plinth) / 2, 0, bodyMat);
+      const glassDoorMat = new THREE.MeshStandardMaterial({ color: "#14171c", roughness: 0.12, metalness: 0.42 });
+      addCabinetFronts(plinth, 1.05, 1);
+      addCabinetFronts(1.56, h, 2);
+      const oy = 1.31;
+      addBox(w - 0.03, 0.46, 0.026, 0, oy, -d / 2 - 0.008, metalMat);
+      addBox(w - 0.09, 0.34, 0.022, 0, oy - 0.02, -d / 2 - 0.018, glassDoorMat);
+      addBox(w - 0.14, 0.018, 0.032, 0, oy + 0.14, -d / 2 - 0.034, metalMat);
+      return g;
+    }
+
+    if (item.subType === "island_oven_bank") {
+      // Island with seating overhang on North (-Z) and grouped 2×90cm ovens + 60cm combi-MW on South (+Z, chef-facing)
+      const plinth = 0.12;
+      const topT = 0.04;
+      const overhang = Number(item.overhang) || 0.36;
+      const cabD = Math.max(0.55, d - overhang);
+      const cabZ = overhang / 2; // shifted toward South (+Z) so overhang is on North (-Z)
+      const cabH = h - plinth - topT;
+      addBox(w, plinth, cabD - 0.04, 0, plinth / 2, cabZ, darkTrimMat);
+      addBox(w, cabH, cabD, 0, plinth + cabH / 2, cabZ, bodyMat);
+      addBox(w + 0.02, topT, d + 0.02, 0, h - topT / 2, 0, worktopMat);
+
+      // South-facing (+Z) grouped oven bank: Oven #1 (0.85) + Oven #2 (0.85) + Combi-MW (0.60)
+      const faceZ = cabZ + cabD / 2;
+      const glassDoorMat = new THREE.MeshStandardMaterial({ color: "#14171c", roughness: 0.12, metalness: 0.42 });
+      const units = [
+        { x: -w / 2 + 0.46, uw: 0.84, uh: 0.58, cy: plinth + cabH * 0.50 },
+        { x: -w / 2 + 1.34, uw: 0.84, uh: 0.58, cy: plinth + cabH * 0.50 },
+        { x: -w / 2 + 2.10, uw: 0.58, uh: 0.45, cy: plinth + cabH * 0.58 },
+      ];
+      for (const u of units) {
+        addBox(u.uw, u.uh, 0.024, u.x, u.cy, faceZ + 0.008, metalMat);
+        addBox(u.uw - 0.07, u.uh - 0.12, 0.020, u.x, u.cy - 0.02, faceZ + 0.018, glassDoorMat);
+        addBox(u.uw - 0.12, 0.020, 0.032, u.x, u.cy + u.uh / 2 - 0.08, faceZ + 0.034, metalMat);
+      }
       return g;
     }
 
@@ -1530,7 +2397,30 @@ export class Planner3D {
       addCabinetFronts(plinth, plinth + bodyH);
     }
 
-    // Massive XXL single-bowl chef's sink (750–900mm) or compact prep sink
+    // Brushed stainless steel slatted dish-drying rack mounted 280mm below over-sink wall cabinets (fits tall wine & pint glasses standing upright!)
+    if (isWall && (item.hasDryingSlats || /w_high_cabs/.test(item.id))) {
+      const dropH = 0.28; // 280mm clear vertical space for tall wine/pint glasses standing up
+      const rackY = -dropH;
+      const rackW = w - 0.04;
+      const rackD = d - 0.05;
+      const slatMat = new THREE.MeshStandardMaterial({ color: "#d5dce2", roughness: 0.25, metalness: 0.84 });
+      // Side vertical suspension rods
+      addBox(0.012, dropH, 0.014, -rackW / 2, -dropH / 2, -rackD / 2 + 0.02, slatMat);
+      addBox(0.012, dropH, 0.014, rackW / 2, -dropH / 2, -rackD / 2 + 0.02, slatMat);
+      addBox(0.012, dropH, 0.014, -rackW / 2, -dropH / 2, rackD / 2 - 0.02, slatMat);
+      addBox(0.012, dropH, 0.014, rackW / 2, -dropH / 2, rackD / 2 - 0.02, slatMat);
+      // Perimeter frame rails
+      addBox(rackW, 0.018, 0.014, 0, rackY, -rackD / 2 + 0.02, slatMat);
+      addBox(rackW, 0.018, 0.014, 0, rackY, rackD / 2 - 0.02, slatMat);
+      // 6 parallel stainless steel drying slats
+      const slatCount = 6;
+      for (let si = 0; si < slatCount; si++) {
+        const sz = -rackD / 2 + 0.045 + (si / (slatCount - 1)) * (rackD - 0.09);
+        addBox(rackW - 0.02, 0.008, 0.012, 0, rackY, sz, slatMat);
+      }
+    }
+
+    // Massive XXL single-bowl chef's sink (750–900mm) or compact prep sink — BOTH with commercial pull-down spray nozzle!
     if (item.subType === "xxl_sink" || item.subType === "prep_sink") {
       const isXXL = item.subType === "xxl_sink";
       const basinW = Math.min(isXXL ? 0.88 : 0.42, w - 0.10);
@@ -1539,16 +2429,40 @@ export class Planner3D {
       const bowlMat = new THREE.MeshStandardMaterial({ color: "#8c96a2", metalness: 0.72, roughness: 0.32 });
       addBox(basinW + 0.05, 0.016, basinD + 0.05, 0, h + 0.007, 0, rimMat);
       addBox(basinW - 0.02, 0.022, basinD - 0.02, 0, h + 0.004, 0, bowlMat);
-      // Tall commercial pull-down spring coil spray tap
-      const tapZ = basinD / 2 + 0.04;
-      const tapH = isXXL ? 0.48 : 0.32;
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, tapH, 12), metalMat);
-      stem.position.set(0, h + tapH / 2, tapZ);
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.024, 0.18), metalMat);
-      arm.position.set(0, h + tapH - 0.01, tapZ - 0.08);
-      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.015, 0.09, 12), darkTrimMat);
-      nozzle.position.set(0, h + tapH - 0.06, tapZ - 0.16);
-      g.add(stem, arm, nozzle);
+
+      // Commercial high-arc gooseneck pull-down coil spray tap (on BOTH main XXL sink and prep sink!)
+      const tapZ = basinD / 2 + 0.045;
+      const tapH = isXXL ? 0.46 : 0.38;
+      const reach = isXXL ? 0.18 : 0.15;
+      // Base collar + vertical riser
+      const baseCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 0.04, 14), metalMat);
+      baseCollar.position.set(0, h + 0.02, tapZ);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, tapH * 0.68, 12), metalMat);
+      stem.position.set(0, h + tapH * 0.34, tapZ);
+      // Mixer side lever
+      const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.09, 8), metalMat);
+      lever.rotation.z = Math.PI / 2;
+      lever.position.set(0.05, h + 0.09, tapZ);
+      // Coiled spring rings along upper riser
+      for (let ri = 0; ri < 6; ri++) {
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.0035, 6, 14), metalMat);
+        coil.rotation.x = Math.PI / 2;
+        coil.position.set(0, h + tapH * 0.40 + ri * 0.026, tapZ);
+        g.add(coil);
+      }
+      // Gooseneck curved arch
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(reach / 2, 0.011, 10, 18, Math.PI), metalMat);
+      arch.rotation.y = Math.PI / 2;
+      arch.position.set(0, h + tapH * 0.72, tapZ - reach / 2);
+      // Horizontal stabilizer bracket arm
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, reach * 0.92), metalMat);
+      brace.position.set(0, h + tapH * 0.62, tapZ - reach * 0.46);
+      // Pull-down spray nozzle head (tapered metallic body + dark rubber spray face)
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.026, 0.085, 14), metalMat);
+      nozzle.position.set(0, h + tapH * 0.62, tapZ - reach);
+      const sprayFace = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.014, 14), darkTrimMat);
+      sprayFace.position.set(0, h + tapH * 0.62 - 0.046, tapZ - reach);
+      g.add(baseCollar, stem, lever, arch, brace, nozzle, sprayFace);
     }
 
     // Standard sink bowl + tap on top of worktop

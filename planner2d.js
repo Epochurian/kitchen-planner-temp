@@ -1,3 +1,5 @@
+import { computeVariantMetrics, pctDelta, formatPct } from "./metrics.js?v=8";
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 function el(tag, attrs = {}, parent = null) {
@@ -25,8 +27,8 @@ export class Planner2D {
       measureMode: false,
     };
 
-    // ViewBox in meters (includes East deck dining & South garden boundary wall at y=5.30m)
-    this.vb = { x: -0.78, y: -0.82, w: 9.65, h: 6.65 };
+    // ViewBox in meters (includes kitchen + full North-to-South sandstone decking & South boundary wall)
+    this.vb = { x: -0.78, y: -4.25, w: 10.65, h: 10.05 };
     this.defaultVb = { ...this.vb };
 
     this.dragState = null;
@@ -244,48 +246,76 @@ export class Planner2D {
       }, this.svg);
     }
 
-    // Beige sandstone patio outside East glazing & actual South garden boundary wall (y=5.30m)
+    // Full lowered beige sandstone decking polygon (-0.34m below kitchen FFL) matching architectural site plan
+    const deckPtsStr = [
+      [5.44, 5.24], [5.44, -0.45], [6.30, -0.45], [6.30, -3.20],
+      [5.44, -3.20], [5.44, -4.10], [9.25, -4.10], [9.25, -0.75],
+      [8.65, -0.55], [8.55, 0.45], [8.30, 1.85], [8.05, 3.35], [8.15, 5.24],
+    ].map((p) => p.join(",")).join(" ");
+
+    el("polygon", {
+      points: deckPtsStr,
+      fill: "rgba(218, 205, 185, 0.48)",
+      stroke: "rgba(160, 145, 120, 0.75)",
+      "stroke-width": 0.03,
+    }, this.svg);
+
+    // Adjacent North bay footprint outline (reference context)
     el("rect", {
-      x: 5.56,
-      y: 0.25,
-      width: 3.15,
-      height: 5.02,
-      fill: "rgba(218, 205, 185, 0.45)",
-      stroke: "rgba(180, 165, 140, 0.55)",
-      "stroke-width": 0.016,
-      rx: 0.04,
+      x: 5.44, y: -3.20, width: 0.86, height: 2.75,
+      fill: "rgba(148, 163, 184, 0.14)",
+      stroke: "#94a3b8",
+      "stroke-width": 0.02,
+      "stroke-dasharray": "0.08 0.05",
     }, this.svg);
-    // South garden boundary wall line at y = 5.30m
-    el("line", {
-      x1: 5.44,
-      y1: 5.30,
-      x2: 8.85,
-      y2: 5.30,
-      stroke: "#4b5563",
-      "stroke-width": 0.14,
-    }, this.svg);
+
+    // Variant-aware exterior sandstone steps down (-0.34m deck)
+    const isBaseline = this.data?.activeVariant === "existing";
+    if (isBaseline) {
+      // Existing single-door stepped landing at y=2.48..3.58
+      el("rect", {
+        x: 5.44, y: 2.42, width: 0.82, height: 1.22,
+        fill: "rgba(205, 190, 168, 0.72)", stroke: "#78716c", "stroke-width": 0.02,
+      }, this.svg);
+      el("rect", {
+        x: 5.44, y: 2.52, width: 0.44, height: 1.02,
+        fill: "rgba(225, 214, 195, 0.85)", stroke: "#57534e", "stroke-width": 0.02,
+      }, this.svg);
+      const stLbl = el("text", {
+        x: 5.86, y: 3.07, fill: "#57534e", "font-size": 0.09, "font-weight": 700,
+        "text-anchor": "middle", transform: "rotate(90 5.86 3.07)", "pointer-events": "none",
+      }, this.svg);
+      stLbl.textContent = "STEP DN";
+    } else if (this.data?.activeVariant !== "blank_shell_extension") {
+      // Prospective designs: Full-width double step down across entire 3.05m minimal glass slider
+      el("rect", {
+        x: 5.44, y: 0.42, width: 0.42, height: 3.14,
+        fill: "rgba(226, 215, 198, 0.88)", stroke: "#64748b", "stroke-width": 0.02,
+      }, this.svg);
+      el("rect", {
+        x: 5.86, y: 0.42, width: 0.42, height: 3.14,
+        fill: "rgba(212, 199, 178, 0.82)", stroke: "#64748b", "stroke-width": 0.02,
+      }, this.svg);
+      const stLbl = el("text", {
+        x: 6.07, y: 1.98, fill: "#475569", "font-size": 0.105, "font-weight": 700,
+        "text-anchor": "middle", transform: "rotate(90 6.07 1.98)", "pointer-events": "none",
+      }, this.svg);
+      stLbl.textContent = "DOUBLE STEP DN (-340mm)";
+    }
+
+    // South garden boundary wall line at y = 5.30m & North boundary at y = -4.15m
+    el("line", { x1: 5.44, y1: 5.30, x2: 8.85, y2: 5.30, stroke: "#4b5563", "stroke-width": 0.14 }, this.svg);
+    el("line", { x1: 5.44, y1: -4.15, x2: 9.35, y2: -4.15, stroke: "#64748b", "stroke-width": 0.08 }, this.svg);
     const wallLbl = el("text", {
-      x: 7.1,
-      y: 5.52,
-      fill: "#64748b",
-      "font-size": 0.105,
-      "font-weight": 600,
-      "text-anchor": "middle",
-      "pointer-events": "none",
+      x: 7.1, y: 5.54, fill: "#64748b", "font-size": 0.105, "font-weight": 600,
+      "text-anchor": "middle", "pointer-events": "none",
     }, this.svg);
     wallLbl.textContent = "SOUTH GARDEN BOUNDARY WALL";
     const gardenTxt = el("text", {
-      x: 8.48,
-      y: 2.3,
-      fill: "#8c7b65",
-      "font-size": 0.13,
-      "font-weight": 600,
-      "letter-spacing": 0.04,
-      "text-anchor": "middle",
-      transform: "rotate(90 8.48 2.3)",
-      "pointer-events": "none",
+      x: 7.35, y: 1.95, fill: "#8c7b65", "font-size": 0.125, "font-weight": 600,
+      "letter-spacing": 0.04, "text-anchor": "middle", "pointer-events": "none",
     }, this.svg);
-    gardenTxt.textContent = "BEIGE SANDSTONE PATIO";
+    gardenTxt.textContent = "LOWERED SANDSTONE DECK (-340mm)";
 
     // Room floor & walls
     const room = this._activeRoom();
@@ -330,11 +360,16 @@ export class Planner2D {
       return order(a) - order(b);
     });
 
+    const isExtraItem = (it) =>
+      !!it.isExtra ||
+      it.category === "seating" ||
+      ["chair", "counter_chair", "lounge_counter_chair", "stool"].includes(it.subType);
+
     const itemsLayer = el("g", { id: "layer-items" }, this.svg);
     for (const item of items) {
       if (item.category === "wall_cabinet" && !this.options.showWallCabs) continue;
       if ((item.subType === "socket_double" || item.subType === "socket_usbc") && !this.options.showSockets) continue;
-      if (item.isExtra && !this.options.showExtras) continue;
+      if (isExtraItem(item) && !this.options.showExtras) continue;
       this._renderItem(item, itemsLayer);
     }
 
@@ -342,6 +377,9 @@ export class Planner2D {
     if (this.options.showDimensions) {
       this._renderDimensions(poly, variant?.items || []);
     }
+
+    // Design-specific architectural facts box (live-computed vs Baseline)
+    this._renderFactsBox(variant);
 
     // Measure tape overlay
     if (this.measurePts.length > 0) {
@@ -668,6 +706,57 @@ export class Planner2D {
       for (const [px, py] of [[-hw + 0.06, hd - 0.06], [hw - 0.06, hd - 0.06]]) {
         el("rect", { x: px - 0.04, y: py - 0.04, width: 0.08, height: 0.08, fill: "#334155" }, g);
       }
+      return;
+    }
+
+    if (item.subType === "corner_cabinet" && item.w >= 0.85 && item.d >= 0.85) {
+      // Standard 900×900mm L-shaped 2-part bi-fold corner base cabinet
+      const notch = Math.min(0.32, Math.max(0.24, Math.min(item.w, item.d) - 0.58));
+      const pts = [
+        [-hw, -hd],
+        [hw - notch, -hd],
+        [hw - notch, -hd + notch],
+        [hw, -hd + notch],
+        [hw, hd],
+        [-hw, hd],
+      ]
+        .map((p) => p.join(","))
+        .join(" ");
+      el("polygon", {
+        points: pts,
+        fill: item.worktopColor || "#d4d8dd",
+        stroke: isSel ? "#2563eb" : "#334155",
+        "stroke-width": isSel ? 0.032 : 0.018,
+      }, g);
+      // Dashed 2-part bi-fold door indicator at inner 90° notch
+      el("polyline", {
+        points: `${hw - notch},${-hd} ${hw - notch},${-hd + notch} ${hw},${-hd + notch}`,
+        fill: "none",
+        stroke: "#2563eb",
+        "stroke-width": 0.022,
+        "stroke-dasharray": "0.05 0.03",
+      }, g);
+      // Carousel circle inside L-corner
+      el("circle", {
+        cx: -hw + (item.w - notch) * 0.52,
+        cy: hd - (item.d - notch) * 0.52,
+        r: 0.24,
+        fill: "none",
+        stroke: "rgba(51,65,85,0.35)",
+        "stroke-width": 0.014,
+        "stroke-dasharray": "0.04 0.03",
+      }, g);
+      const lbl = el("text", {
+        x: -hw + 0.30,
+        y: hd - 0.22,
+        fill: "#1e293b",
+        "font-size": 0.095,
+        "font-family": "-apple-system, BlinkMacSystemFont, Inter, sans-serif",
+        "font-weight": 600,
+        "text-anchor": "middle",
+        "pointer-events": "none",
+      }, g);
+      lbl.textContent = "90×90 L-Corner";
       return;
     }
 
@@ -1094,6 +1183,176 @@ export class Planner2D {
       }, g);
       txt.textContent = `${Math.round(dist * 1000)} mm (${dist.toFixed(2)} m)`;
     }
+  }
+
+  _renderFactsBox(variant) {
+    if (!variant || !this.data) return;
+    const vid = this.data.activeVariant;
+    if (vid && vid.startsWith("blank_")) return;
+
+    const m = computeVariantMetrics(variant);
+    const baseVariant = this.data.variants?.existing;
+    const base = baseVariant ? computeVariantMetrics(baseVariant) : null;
+    const isBaseline = vid === "existing";
+
+    // Architectural title/facts block tucked cleanly in the open SE garden margin
+    const bx = 5.86;
+    const by = 3.24;
+    const bw = 2.92;
+    const bh = 1.98;
+
+    const g = el("g", { id: "layer-facts-box", "pointer-events": "none" }, this.svg);
+
+    // Card background
+    el("rect", {
+      x: bx,
+      y: by,
+      width: bw,
+      height: bh,
+      rx: 0.08,
+      fill: "rgba(255, 255, 255, 0.96)",
+      stroke: "#cbd5e1",
+      "stroke-width": 0.022,
+    }, g);
+
+    // Header band
+    el("rect", {
+      x: bx,
+      y: by,
+      width: bw,
+      height: 0.30,
+      rx: 0.08,
+      fill: "#0f172a",
+    }, g);
+    el("rect", {
+      x: bx,
+      y: by + 0.22,
+      width: bw,
+      height: 0.08,
+      fill: "#0f172a",
+    }, g);
+
+    const hdr = el("text", {
+      x: bx + 0.12,
+      y: by + 0.19,
+      fill: "#f8fafc",
+      "font-size": 0.115,
+      "font-family": "-apple-system, BlinkMacSystemFont, Inter, sans-serif",
+      "font-weight": 700,
+      "letter-spacing": "0.04",
+    }, g);
+    hdr.textContent = isBaseline ? "DESIGN FACTS · BASELINE" : "DESIGN FACTS · VS BASELINE";
+
+    const rows = [
+      {
+        label: "Worktop Area",
+        val: `${m.worktop.total.toFixed(2)} m²`,
+        delta: base ? pctDelta(m.worktop.total, base.worktop.total) : null,
+      },
+      {
+        label: "Hob Area",
+        val: `${m.hob.total.toFixed(2)} m²`,
+        delta: base ? pctDelta(m.hob.total, base.hob.total) : null,
+      },
+      {
+        label: "Oven / MW Vol.",
+        val: `${Math.round(m.oven.total)} L`,
+        delta: base ? pctDelta(m.oven.total, base.oven.total) : null,
+      },
+      {
+        label: "Full-Depth Cabs",
+        val: `${Math.round(m.fullCab.total).toLocaleString()} L`,
+        delta: base ? pctDelta(m.fullCab.total, base.fullCab.total) : null,
+      },
+      {
+        label: "Reduced-Depth Cabs",
+        val: `${Math.round(m.reducedCab.total).toLocaleString()} L`,
+        delta: base ? pctDelta(m.reducedCab.total, base.reducedCab.total) : null,
+      },
+      {
+        label: "Total Cabinet Vol.",
+        val: `${Math.round(m.totalCab.total).toLocaleString()} L`,
+        delta: base ? pctDelta(m.totalCab.total, base.totalCab.total) : null,
+      },
+    ];
+
+    rows.forEach((r, idx) => {
+      const ry = by + 0.50 + idx * 0.23;
+      if (idx > 0) {
+        el("line", {
+          x1: bx + 0.10,
+          y1: ry - 0.145,
+          x2: bx + bw - 0.10,
+          y2: ry - 0.145,
+          stroke: "#e2e8f0",
+          "stroke-width": 0.012,
+        }, g);
+      }
+
+      const lbl = el("text", {
+        x: bx + 0.12,
+        y: ry,
+        fill: "#334155",
+        "font-size": 0.105,
+        "font-family": "-apple-system, BlinkMacSystemFont, Inter, sans-serif",
+        "font-weight": 600,
+      }, g);
+      lbl.textContent = r.label;
+
+      const val = el("text", {
+        x: bx + bw - 0.80,
+        y: ry,
+        fill: "#0f172a",
+        "font-size": 0.108,
+        "font-family": "ui-monospace, SFMono-Regular, Menlo, monospace",
+        "font-weight": 700,
+        "text-anchor": "end",
+      }, g);
+      val.textContent = r.val;
+
+      const pctText = formatPct(r.delta, isBaseline);
+      const pctColor =
+        isBaseline || r.delta === 0 || r.delta === null
+          ? "#64748b"
+          : r.delta > 0
+          ? "#059669"
+          : "#dc2626";
+      const pctBg =
+        isBaseline || r.delta === 0 || r.delta === null
+          ? "#f1f5f9"
+          : r.delta > 0
+          ? "#d1fae5"
+          : "#fee2e2";
+
+      el("rect", {
+        x: bx + bw - 0.72,
+        y: ry - 0.115,
+        width: 0.62,
+        height: 0.155,
+        rx: 0.04,
+        fill: pctBg,
+      }, g);
+
+      const pctEl = el("text", {
+        x: bx + bw - 0.41,
+        y: ry - 0.005,
+        fill: pctColor,
+        "font-size": 0.092,
+        "font-family": "ui-monospace, SFMono-Regular, Menlo, monospace",
+        "font-weight": 700,
+        "text-anchor": "middle",
+      }, g);
+      pctEl.textContent = pctText;
+    });
+
+    const foot = el("text", {
+      x: bx + 0.12,
+      y: by + bh - 0.075,
+      fill: "#64748b",
+      "font-size": 0.072,
+      "font-family": "-apple-system, BlinkMacSystemFont, Inter, sans-serif",
+    }, g);
+    foot.textContent = "Excl. under-sink, open glass shelving & bins";
   }
 
   exportSVGString() {

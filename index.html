@@ -49,6 +49,8 @@
           </div>
         </div>
 
+        <a class="btn" href="./metrics.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;" title="Compare worktop, hob, oven &amp; cabinet metrics across all designs">📊 Metrics Sheet</a>
+        <a class="btn" href="./lookbook.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;" title="Browse 20 curated architectural & chef kitchen ideas">✨ Ideas Lookbook</a>
         <button class="btn" id="btn-export-svg" title="Download 2D architectural floorplan as SVG">Export SVG</button>
       </div>
     </header>
@@ -62,7 +64,7 @@
             <button class="btn btn-sm" id="btn-2d-overlay" title="Overlay original 1:100 architectural drawing">1:100 Ref</button>
             <button class="btn btn-sm active" id="btn-2d-wallcabs" title="Toggle overhead wall cabinets">Wall Cabs</button>
             <button class="btn btn-sm active" id="btn-2d-sockets" title="Toggle UK & USB-C sockets">Sockets</button>
-            <button class="btn btn-sm active" id="btn-2d-extras" title="Toggle everyday items (kettle, toaster, cutting board, laid table)">Extras</button>
+            <button class="btn btn-sm active" id="btn-2d-extras" title="Toggle everyday items &amp; seating (chairs, kettle, toaster, cutting board, laid table)">Extras</button>
             <button class="btn btn-sm active" id="btn-2d-dims" title="Toggle room and clearance dimensions">Dims</button>
             <button class="btn btn-sm active" id="btn-2d-snap" title="Snap dragging to 50mm grid">Snap 50mm</button>
             <button class="btn btn-sm" id="btn-2d-measure" title="Click two points to measure (Shortcut: M)">Measure</button>
@@ -94,6 +96,7 @@
           <div class="toolbar-group">
             <button class="btn btn-sm active" id="btn-3d-cutaway" title="Auto-hide front walls while orbiting">Cutaway</button>
             <button class="btn btn-sm active" id="btn-3d-wallcabs" title="Show/hide upper wall cabinets">Wall Cabs</button>
+            <button class="btn btn-sm" id="btn-3d-corner" title="Open/close the SW corner cabinet door &amp; pull-out shelves in 3D">🚪 Corner Cab</button>
             <button class="btn btn-sm active" id="btn-3d-sun" title="Toggle sunlight from garden">☀ Sun: On</button>
             <button class="btn btn-sm active" id="btn-3d-lights" title="Cycle room lights: Bright / Dim / Off">💡 Lights: Bright</button>
             <button class="btn btn-sm" id="btn-3d-grid" title="Toggle floor grid">Grid</button>
@@ -146,6 +149,6 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=15"></script>
 </body>
 </html>

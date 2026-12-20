@@ -1,5 +1,5 @@
-import { Planner2D } from "./planner2d.js";
-import { Planner3D } from "./planner3d.js";
+import { Planner2D } from "./planner2d.js?v=15";
+import { Planner3D } from "./planner3d.js?v=15";
 
 const ADD_TEMPLATES = {
   base_unit: {
@@ -425,6 +425,11 @@ class KitchenApp {
 
     toggleBtn("btn-3d-cutaway", (v) => this.p3d.setOption("cutawayWalls", v));
     toggleBtn("btn-3d-wallcabs", (v) => this.p3d.setOption("showWallCabs", v));
+    toggleBtn("btn-3d-corner", (v) => {
+      this.p3d.setOption("cornerOpen", v);
+      const b = document.getElementById("btn-3d-corner");
+      if (b) b.textContent = v ? "🚪 Corner: Open" : "🚪 Corner Cab";
+    });
     toggleBtn("btn-3d-grid", (v) => this.p3d.setOption("showGrid", v));
 
     // Sun daylight toggle (On / Off)
