@@ -1,4 +1,5 @@
-import { computeVariantMetrics, pctDelta, formatPct } from "./metrics.js?v=8";
+import { computeVariantMetrics, pctDelta, formatPct } from "./metrics.js?v=26";
+import { resolveKineticItem } from "./kinetic.js?v=17";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -21,10 +22,12 @@ export class Planner2D {
       showOverlay: false,
       showWallCabs: true,
       showDimensions: true,
+      showAxes: true,
       showSockets: true,
       showExtras: true,
       snap: true,
       measureMode: false,
+      pinMode: false,
     };
 
     // ViewBox in meters (includes kitchen + full North-to-South sandstone decking & South boundary wall)
@@ -33,8 +36,15 @@ export class Planner2D {
 
     this.dragState = null;
     this.measurePts = [];
+    this.pins = [];
+    this.extensionT = 0;
 
     this._initEvents();
+  }
+
+  setExtension(t) {
+    this.extensionT = Math.max(0, Math.min(1, Number(t) || 0));
+    this.render();
   }
 
   setData(data) {
@@ -52,6 +62,25 @@ export class Planner2D {
     if (key === "measureMode" && !val) {
       this.measurePts = [];
     }
+    this.svg.style.cursor = (this.options.pinMode || this.options.measureMode) ? "crosshair" : "";
+    this.render();
+  }
+
+  addPin(pt) {
+    const label = `P${this.pins.length + 1}`;
+    const pin = {
+      label,
+      x: Math.round(pt.x * 100) / 100,
+      y: Math.round(pt.y * 100) / 100,
+      z: pt.z !== undefined ? Math.round(pt.z * 100) / 100 : null,
+    };
+    this.pins.push(pin);
+    this.render();
+    return pin;
+  }
+
+  clearPins() {
+    this.pins = [];
     this.render();
   }
 
@@ -99,6 +128,12 @@ export class Planner2D {
       if (e.button !== 0) return;
       const world = this._screenToWorld(e.clientX, e.clientY);
 
+      if (this.options.pinMode || e.shiftKey) {
+        const pt = { x: Math.round(world.x * 100) / 100, y: Math.round(world.y * 100) / 100 };
+        this.cb.onPinCoord?.(pt);
+        return;
+      }
+
       if (this.options.measureMode) {
         const pt = { x: this._snap(world.x), y: this._snap(world.y) };
         if (this.measurePts.length >= 2) this.measurePts = [];
@@ -143,6 +178,8 @@ export class Planner2D {
     });
 
     this.svg.addEventListener("pointermove", (e) => {
+      const hoverWorld = this._screenToWorld(e.clientX, e.clientY);
+      this.cb.onHoverCoord?.(hoverWorld);
       if (!this.dragState) return;
 
       if (this.dragState.type === "item") {
@@ -370,7 +407,13 @@ export class Planner2D {
       if (item.category === "wall_cabinet" && !this.options.showWallCabs) continue;
       if ((item.subType === "socket_double" || item.subType === "socket_usbc") && !this.options.showSockets) continue;
       if (isExtraItem(item) && !this.options.showExtras) continue;
-      this._renderItem(item, itemsLayer);
+      if (item.kinetic) {
+        const k = resolveKineticItem(item, this.extensionT);
+        if (!k.visible) continue;
+        this._renderItem({ ...item, cx: k.cx, cy: k.cy, w: k.w, d: k.d, rot: k.rot }, itemsLayer);
+      } else {
+        this._renderItem(item, itemsLayer);
+      }
     }
 
     // Architectural dimensions
@@ -384,6 +427,16 @@ export class Planner2D {
     // Measure tape overlay
     if (this.measurePts.length > 0) {
       this._renderMeasure();
+    }
+
+    // Coordinate axis rulers (X West->East, Y North->South)
+    if (this.options.showAxes) {
+      this._renderAxes(poly);
+    }
+
+    // Dropped coordinate pins
+    if (this.pins.length > 0) {
+      this._renderPins();
     }
   }
 
@@ -688,6 +741,37 @@ export class Planner2D {
       return;
     }
 
+    if (item.subType === "recoil_pendant") {
+      // Overhead rise-and-fall smoked-glass pendant marker (dashed brass circle + crosshairs so exact symmetry is visible on 2D plan!)
+      const r = Math.max(0.11, (item.w || 0.26) / 2);
+      el("circle", {
+        cx: 0,
+        cy: 0,
+        r,
+        fill: "rgba(217, 155, 62, 0.16)",
+        stroke: isSel ? "#2563eb" : "#b47b2a",
+        "stroke-width": isSel ? 0.028 : 0.018,
+        "stroke-dasharray": "0.04 0.03",
+      }, g);
+      el("circle", {
+        cx: 0,
+        cy: 0,
+        r: 0.026,
+        fill: "#d99b3e",
+      }, g);
+      const t = el("text", {
+        x: 0,
+        y: -r - 0.03,
+        fill: "#925e18",
+        "font-size": 0.075,
+        "font-weight": 700,
+        "text-anchor": "middle",
+        "pointer-events": "none",
+      }, g);
+      t.textContent = `P${item.pendantIndex || ""}`;
+      return;
+    }
+
     if (item.subType === "deck_canopy" || item.subType === "grill_shelter") {
       // Compact detached freestanding grill canopy outline
       el("rect", {
@@ -834,6 +918,48 @@ export class Planner2D {
         "stroke-width": sw,
         "stroke-dasharray": isWallCab ? "0.08 0.05" : null,
       }, g);
+
+      // Recessed leg dashed footprint indicator on sliding island extensions
+      if (item.subType === "waterfall_bridge" && item.legStyle === "recessed_pillar") {
+        if (this.extensionT > 0.03) {
+          const legX = hw - 0.20;
+          el("rect", {
+            x: legX - 0.048,
+            y: 0.08 - 0.14,
+            width: 0.096,
+            height: 0.28,
+            rx: 0.01,
+            fill: "rgba(30, 41, 59, 0.35)",
+            stroke: "#1e293b",
+            "stroke-width": 0.014,
+            "stroke-dasharray": "0.03 0.02",
+          }, g);
+        }
+      } else if (item.subType === "waterfall_bridge" && item.legStyle === "recessed_t_leg") {
+        const legX = hw - 0.16;
+        const tSpan = item.d * 0.64;
+        el("rect", {
+          x: legX - 0.07,
+          y: -tSpan / 2,
+          width: 0.14,
+          height: tSpan,
+          rx: 0.015,
+          fill: "rgba(30, 41, 59, 0.14)",
+          stroke: "#334155",
+          "stroke-width": 0.014,
+          "stroke-dasharray": "0.04 0.03",
+        }, g);
+        el("rect", {
+          x: legX - 0.048,
+          y: -0.13,
+          width: 0.096,
+          height: 0.26,
+          rx: 0.01,
+          fill: "rgba(30, 41, 59, 0.35)",
+          stroke: "#1e293b",
+          "stroke-width": 0.012,
+        }, g);
+      }
 
       // Overhang dashed knee-line(s) on counter-height dining islands (front & optional right/left ends)
       const ovF = item.overhang || 0;
@@ -1136,7 +1262,7 @@ export class Planner2D {
       drawDim(5.443, -0.22, maxX, -0.22, `${(maxX - 5.443).toFixed(2)} m (ext)`, "#0284c7");
       drawDim(maxX + 0.28, 0.037, maxX + 0.28, 3.93, `3.89 m (full glass)`, "#0284c7");
     } else {
-      drawDim(5.68, 0.461, 5.68, 3.506, `3.05 m (patio)`, "#0284c7");
+      drawDim(5.68, 0.44, 5.68, 3.56, `3.12 m (patio)`, "#0284c7");
     }
 
     // Selected item live distance guides to room bounds
@@ -1185,6 +1311,91 @@ export class Planner2D {
     }
   }
 
+  _renderAxes(poly) {
+    const xs = poly.map((p) => p[0]);
+    const ys = poly.map((p) => p[1]);
+    const maxX = Math.max(...xs);
+    const maxY = Math.max(...ys);
+    const g = el("g", { id: "layer-axes", "pointer-events": "none" }, this.svg);
+
+    // X ruler along South outer edge (y = maxY + 0.34) so it never collides with North dimension lines
+    const yAxis = maxY + 0.34;
+    el("line", { x1: 0, y1: yAxis, x2: Math.ceil(maxX), y2: yAxis, stroke: "#2563eb", "stroke-width": 0.016, opacity: 0.7 }, g);
+    for (let x = 0; x <= Math.ceil(maxX) + 0.01; x += 0.5) {
+      const isWhole = Math.abs(x - Math.round(x)) < 0.01;
+      const tickH = isWhole ? 0.11 : 0.06;
+      el("line", { x1: x, y1: yAxis - tickH / 2, x2: x, y2: yAxis + tickH / 2, stroke: "#2563eb", "stroke-width": isWhole ? 0.018 : 0.011, opacity: 0.8 }, g);
+      if (isWhole || x === 0.5 || x === 1.5 || x === 2.5 || x === 3.5 || x === 4.5) {
+        const t = el("text", {
+          x, y: yAxis + 0.21,
+          fill: isWhole ? "#1d4ed8" : "#64748b",
+          "font-size": isWhole ? 0.105 : 0.08,
+          "font-family": "ui-monospace, monospace",
+          "font-weight": isWhole ? 700 : 500,
+          "text-anchor": "middle",
+        }, g);
+        t.textContent = isWhole ? `${x.toFixed(0)}m` : `${x.toFixed(1)}`;
+      }
+    }
+    const xLbl = el("text", {
+      x: maxX / 2, y: yAxis + 0.39,
+      fill: "#1d4ed8", "font-size": 0.095, "font-family": "ui-monospace, monospace", "font-weight": 700, "text-anchor": "middle",
+    }, g);
+    xLbl.textContent = "X AXIS (West → East, metres)";
+
+    // Y ruler along West outer edge (x = -0.58)
+    const xAxis = -0.62;
+    el("line", { x1: xAxis, y1: 0, x2: xAxis, y2: Math.ceil(maxY), stroke: "#2563eb", "stroke-width": 0.016, opacity: 0.7 }, g);
+    for (let y = 0; y <= Math.ceil(maxY) + 0.01; y += 0.5) {
+      const isWhole = Math.abs(y - Math.round(y)) < 0.01;
+      const tickW = isWhole ? 0.11 : 0.06;
+      el("line", { x1: xAxis - tickW / 2, y1: y, x2: xAxis + tickW / 2, y2: y, stroke: "#2563eb", "stroke-width": isWhole ? 0.018 : 0.011, opacity: 0.8 }, g);
+      if (isWhole) {
+        const t = el("text", {
+          x: xAxis - 0.10, y: y + 0.035,
+          fill: "#1d4ed8", "font-size": 0.105, "font-family": "ui-monospace, monospace", "font-weight": 700, "text-anchor": "end",
+        }, g);
+        t.textContent = `${y.toFixed(0)}m`;
+      }
+    }
+    const yLbl = el("text", {
+      x: xAxis - 0.28, y: maxY / 2,
+      fill: "#1d4ed8", "font-size": 0.095, "font-family": "ui-monospace, monospace", "font-weight": 700, "text-anchor": "middle",
+      transform: `rotate(-90 ${xAxis - 0.28} ${maxY / 2})`,
+    }, g);
+    yLbl.textContent = "Y AXIS (North → South)";
+
+    // Origin badge (0,0)
+    el("circle", { cx: 0, cy: 0, r: 0.045, fill: "#2563eb", opacity: 0.85 }, g);
+  }
+
+  _renderPins() {
+    const g = el("g", { id: "layer-pins", "pointer-events": "none" }, this.svg);
+    for (const pin of this.pins) {
+      // Crosshair lines
+      el("line", { x1: pin.x - 0.14, y1: pin.y, x2: pin.x + 0.14, y2: pin.y, stroke: "#d97706", "stroke-width": 0.02 }, g);
+      el("line", { x1: pin.x, y1: pin.y - 0.14, x2: pin.x, y2: pin.y + 0.14, stroke: "#d97706", "stroke-width": 0.02 }, g);
+      el("circle", { cx: pin.x, cy: pin.y, r: 0.065, fill: "#f59e0b", stroke: "#ffffff", "stroke-width": 0.022 }, g);
+
+      const coordTxt = pin.z !== null
+        ? `${pin.label}: ${pin.x.toFixed(2)}, ${pin.y.toFixed(2)}, z${pin.z.toFixed(2)}`
+        : `${pin.label}: (${pin.x.toFixed(2)}m, ${pin.y.toFixed(2)}m)`;
+      const pillW = coordTxt.length * 0.068 + 0.14;
+      const px = pin.x + 0.11;
+      const py = pin.y - 0.22;
+
+      el("rect", {
+        x: px, y: py, width: pillW, height: 0.21, rx: 0.05,
+        fill: "#0f172a", stroke: "#f59e0b", "stroke-width": 0.018, opacity: 0.94,
+      }, g);
+      const t = el("text", {
+        x: px + 0.07, y: py + 0.145,
+        fill: "#fef3c7", "font-size": 0.105, "font-family": "ui-monospace, monospace", "font-weight": 700,
+      }, g);
+      t.textContent = coordTxt;
+    }
+  }
+
   _renderFactsBox(variant) {
     if (!variant || !this.data) return;
     const vid = this.data.activeVariant;
@@ -1195,11 +1406,49 @@ export class Planner2D {
     const base = baseVariant ? computeVariantMetrics(baseVariant) : null;
     const isBaseline = vid === "existing";
 
+    const rows = [
+      {
+        label: m.hasExtension ? "Worktop (Closed)" : "Worktop Area",
+        val: `${m.worktop.total.toFixed(2)} m²`,
+        delta: base ? pctDelta(m.worktop.total, base.worktop.total) : null,
+      },
+      ...(m.hasExtension ? [{
+        label: "Worktop (Extended)",
+        val: `${m.worktopExtended.total.toFixed(2)} m²`,
+        delta: base ? pctDelta(m.worktopExtended.total, base.worktop.total) : null,
+      }] : []),
+      {
+        label: "Hob Area",
+        val: `${m.hob.total.toFixed(2)} m²`,
+        delta: base ? pctDelta(m.hob.total, base.hob.total) : null,
+      },
+      {
+        label: "Oven / MW Vol.",
+        val: `${Math.round(m.oven.total)} L`,
+        delta: base ? pctDelta(m.oven.total, base.oven.total) : null,
+      },
+      {
+        label: "Full-Depth Cabs",
+        val: `${Math.round(m.fullCab.total).toLocaleString()} L`,
+        delta: base ? pctDelta(m.fullCab.total, base.fullCab.total) : null,
+      },
+      {
+        label: "Reduced-Depth Cabs",
+        val: `${Math.round(m.reducedCab.total).toLocaleString()} L`,
+        delta: base ? pctDelta(m.reducedCab.total, base.reducedCab.total) : null,
+      },
+      {
+        label: "Total Cabinet Vol.",
+        val: `${Math.round(m.totalCab.total).toLocaleString()} L`,
+        delta: base ? pctDelta(m.totalCab.total, base.totalCab.total) : null,
+      },
+    ];
+
     // Architectural title/facts block tucked cleanly in the open SE garden margin
     const bx = 5.86;
-    const by = 3.24;
+    const bh = 0.60 + rows.length * 0.23;
+    const by = 5.22 - bh;
     const bw = 2.92;
-    const bh = 1.98;
 
     const g = el("g", { id: "layer-facts-box", "pointer-events": "none" }, this.svg);
 
@@ -1242,39 +1491,6 @@ export class Planner2D {
       "letter-spacing": "0.04",
     }, g);
     hdr.textContent = isBaseline ? "DESIGN FACTS · BASELINE" : "DESIGN FACTS · VS BASELINE";
-
-    const rows = [
-      {
-        label: "Worktop Area",
-        val: `${m.worktop.total.toFixed(2)} m²`,
-        delta: base ? pctDelta(m.worktop.total, base.worktop.total) : null,
-      },
-      {
-        label: "Hob Area",
-        val: `${m.hob.total.toFixed(2)} m²`,
-        delta: base ? pctDelta(m.hob.total, base.hob.total) : null,
-      },
-      {
-        label: "Oven / MW Vol.",
-        val: `${Math.round(m.oven.total)} L`,
-        delta: base ? pctDelta(m.oven.total, base.oven.total) : null,
-      },
-      {
-        label: "Full-Depth Cabs",
-        val: `${Math.round(m.fullCab.total).toLocaleString()} L`,
-        delta: base ? pctDelta(m.fullCab.total, base.fullCab.total) : null,
-      },
-      {
-        label: "Reduced-Depth Cabs",
-        val: `${Math.round(m.reducedCab.total).toLocaleString()} L`,
-        delta: base ? pctDelta(m.reducedCab.total, base.reducedCab.total) : null,
-      },
-      {
-        label: "Total Cabinet Vol.",
-        val: `${Math.round(m.totalCab.total).toLocaleString()} L`,
-        delta: base ? pctDelta(m.totalCab.total, base.totalCab.total) : null,
-      },
-    ];
 
     rows.forEach((r, idx) => {
       const ry = by + 0.50 + idx * 0.23;

@@ -313,10 +313,11 @@
   </main>
 
   <script type="module">
-    import { computeAllDesignsComparison, formatPct } from "./metrics.js?v=8";
+    import { computeAllDesignsComparison, formatPct } from "./metrics.js?v=26";
 
     const METRIC_META = [
-      { key: "worktop", label: "Worktop Surface Area", unit: "m²", fmt: (v) => `${v.toFixed(2)} m²`, subFmt: null },
+      { key: "worktop", label: "Worktop Surface Area (Closed)", unit: "m²", fmt: (v) => `${v.toFixed(2)} m²`, subFmt: null },
+      { key: "worktopExtended", label: "Worktop Surface Area (Extended)", unit: "m²", fmt: (v) => `${v.toFixed(2)} m²`, subFmt: null, extOnly: true },
       { key: "hob", label: "Hob Surface Area", unit: "m²", fmt: (v) => `${v.toFixed(2)} m²`, subFmt: null },
       { key: "oven", label: "Oven / Microwave Volume", unit: "L", fmt: (v) => `${Math.round(v)} L`, subFmt: null },
       { key: "fullCab", label: "Full-Depth Cabinet Volume", unit: "L", fmt: (v) => `${Math.round(v).toLocaleString()} L`, subFmt: (v) => `${(v / 1000).toFixed(2)} m³` },
@@ -362,6 +363,9 @@
       const bodyRows = METRIC_META.map((m) => {
         const cells = designs
           .map((d) => {
+            if (m.extOnly && !d.metrics.hasExtension) {
+              return `<td class="${d.isBaseline ? "baseline-col" : ""}"><span class="val-main" style="color:var(--muted)">—</span></td>`;
+            }
             const val = d.metrics[m.key].total;
             const delta = d.deltas[m.key];
             const sub = m.subFmt ? `<span class="val-sub">${m.subFmt(val)}</span>` : "";
@@ -397,7 +401,7 @@
       // 2. Detailed line-by-line cards
       document.getElementById("details-grid").innerHTML = designs
         .map((d) => {
-          const blocks = METRIC_META.map((m) => {
+          const blocks = METRIC_META.filter((m) => !m.extOnly || d.metrics.hasExtension).map((m) => {
             const bucket = d.metrics[m.key];
             const delta = d.deltas[m.key];
             const rows = bucket.lines.length

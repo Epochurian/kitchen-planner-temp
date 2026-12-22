@@ -1,7 +1,10 @@
-# Exclude private house photos, local server, and notes from public GitHub Pages repo
-assets/
+# Exclude private house photos, local server, private ratings, and build artifacts from public GitHub Pages repo
+/assets/
 server.py
 DESIGN_BRIEF.md
+steel-lookbook/feedback.json
+waterfall-combos/materials/
+waterfall-combos/mask_*.png
 __pycache__/
 *.pyc
 .DS_Store

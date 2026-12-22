@@ -25,6 +25,14 @@
       <div class="topbar-center">
         <select class="select" id="variant-select" title="Switch layout variant"></select>
         <button class="btn primary" id="btn-day-night" style="display:none;" title="Transform between Daytime Menu Salon and Nighttime 15-Cover Service">🌙 Switch to Night Service</button>
+        <div class="kinetic-bar" id="kinetic-bar" style="display:none;" title="Slide or animate the extending island mechanism">
+          <button class="btn btn-sm primary" id="btn-kin-play">▶ Open</button>
+          <input type="range" id="kin-slider" min="0" max="100" value="0" step="1" style="width:110px;accent-color:#3b82f6;cursor:pointer;" />
+          <span id="kin-pct" style="font-family:var(--mono);font-size:11px;min-width:34px;color:var(--text);">0%</span>
+          <button class="btn btn-sm" data-kin="0">Closed</button>
+          <button class="btn btn-sm" data-kin="50">50%</button>
+          <button class="btn btn-sm" data-kin="100">100%</button>
+        </div>
         <button class="btn" id="btn-clone-variant" title="Duplicate current layout as a new concept">+ Clone Variant</button>
       </div>
 
@@ -50,7 +58,10 @@
         </div>
 
         <a class="btn" href="./metrics.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;" title="Compare worktop, hob, oven &amp; cabinet metrics across all designs">📊 Metrics Sheet</a>
-        <a class="btn" href="./lookbook.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;" title="Browse 20 curated architectural & chef kitchen ideas">✨ Ideas Lookbook</a>
+        <a class="btn" href="./island-lookbook.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;" title="66 full-island linear extending materials &amp; finishes moodboard">↔ Island Moodboard</a>
+        <a class="btn" href="./waterfall-combos.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;" title="324 weight-safe 3-component Stainless Steel × Granite × Compact Laminate Matrix">🎨 Material Matrix</a>
+        <a class="btn" href="./steel-lookbook.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;" title="300 residential stainless steel kitchens with 1-5 rating &amp; notes">🪞 Steel Lookbook</a>
+        <a class="btn" href="./lookbook.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:5px;" title="Browse 20 curated architectural &amp; chef kitchen ideas">✨ Ideas Lookbook</a>
         <button class="btn" id="btn-export-svg" title="Download 2D architectural floorplan as SVG">Export SVG</button>
       </div>
     </header>
@@ -66,8 +77,11 @@
             <button class="btn btn-sm active" id="btn-2d-sockets" title="Toggle UK & USB-C sockets">Sockets</button>
             <button class="btn btn-sm active" id="btn-2d-extras" title="Toggle everyday items &amp; seating (chairs, kettle, toaster, cutting board, laid table)">Extras</button>
             <button class="btn btn-sm active" id="btn-2d-dims" title="Toggle room and clearance dimensions">Dims</button>
+            <button class="btn btn-sm active" id="btn-2d-axes" title="Toggle X/Y metre coordinate rulers along room edges">X/Y Axes</button>
             <button class="btn btn-sm active" id="btn-2d-snap" title="Snap dragging to 50mm grid">Snap 50mm</button>
             <button class="btn btn-sm" id="btn-2d-measure" title="Click two points to measure (Shortcut: M)">Measure</button>
+            <button class="btn btn-sm" id="btn-2d-pin" title="Click any spot to drop a coordinate pin &amp; copy to clipboard (Shortcut: P, or Shift+Click anytime)">📍 Pin Coords</button>
+            <button class="btn btn-sm" id="btn-2d-clear-pins" style="display:none;" title="Remove all coordinate pins">Clear Pins</button>
           </div>
           <div class="toolbar-group">
             <button class="btn btn-sm" id="btn-2d-reset">Reset</button>
@@ -75,7 +89,8 @@
         </div>
         <div class="pane-body">
           <svg id="svg-2d"></svg>
-          <div class="pane-legend">1 grid = 500mm · Drag to move · R to rotate</div>
+          <div class="coord-hud coord-hud-2d" id="coord-hud-2d">Hover plan · Shift+Click to pin &amp; copy</div>
+          <div class="pane-legend">500mm grid · Shift+Click = Pin</div>
           <div class="pane-overlay-note" id="variant-note"></div>
         </div>
       </section>
@@ -97,14 +112,27 @@
             <button class="btn btn-sm active" id="btn-3d-cutaway" title="Auto-hide front walls while orbiting">Cutaway</button>
             <button class="btn btn-sm active" id="btn-3d-wallcabs" title="Show/hide upper wall cabinets">Wall Cabs</button>
             <button class="btn btn-sm" id="btn-3d-corner" title="Open/close the SW corner cabinet door &amp; pull-out shelves in 3D">🚪 Corner Cab</button>
-            <button class="btn btn-sm active" id="btn-3d-sun" title="Toggle sunlight from garden">☀ Sun: On</button>
-            <button class="btn btn-sm active" id="btn-3d-lights" title="Cycle room lights: Bright / Dim / Off">💡 Lights: Bright</button>
             <button class="btn btn-sm" id="btn-3d-grid" title="Toggle floor grid">Grid</button>
+          </div>
+          <div class="toolbar-group" id="lighting-controls" style="gap:4px;">
+            <span class="pane-label" style="font-size:10px;opacity:0.75;">Lighting</span>
+            <button class="btn btn-sm active" id="btn-3d-sun" title="Toggle garden sunlight">☀ Sun</button>
+            <button class="btn btn-sm active" data-scene="chef" title="Bright 4000K chef/work task grid + North softbox (pendants recoiled up)">Chef</button>
+            <button class="btn btn-sm" data-scene="everyday" title="Balanced 3000K everyday mix + low pendants + cove">Everyday</button>
+            <button class="btn btn-sm" data-scene="cosy" title="Cosy dining: spots OFF, low 2000K smoked-glass pendants + warm North panel + plinth/RSJ cove + patio glow">🕯 Cosy</button>
+            <button class="btn btn-sm" data-scene="off" title="All artificial lights off">Off</button>
+            <span style="opacity:0.35;margin:0 2px;">|</span>
+            <button class="btn btn-sm active" id="btn-c-spots" title="Toggle Circuit 1: 4000K ceiling downlights &amp; under-cabinet task strips">Spots</button>
+            <button class="btn btn-sm active" id="btn-c-pendants" title="Toggle Circuit 2: trio of smoked-glass recoil pendants">Pendants</button>
+            <button class="btn btn-sm active" id="btn-c-drop" title="Rise &amp; fall recoil cords: Low (dining) vs High (recoiled up for prep)">↕ Low</button>
+            <button class="btn btn-sm active" id="btn-c-panel" title="Toggle Circuit 3: vertical North wall LED panel (Bright / Warm / Off)">N.Panel</button>
+            <button class="btn btn-sm" id="btn-c-cove" title="Toggle Circuit 4: warm 2200K island plinth halo + RSJ ceiling cove + stained-glass reveals + patio uplights">Cove/Plinth</button>
           </div>
         </div>
         <div class="pane-body">
           <div id="canvas-3d"></div>
-          <div class="pane-overlay-note">Left-drag orbit · Right-drag pan · Scroll zoom · Click item to inspect</div>
+          <div class="coord-hud coord-hud-3d" id="coord-hud-3d">Hover 3D · Shift+Click to pin &amp; copy (X, Y, Z)</div>
+          <div class="pane-overlay-note">Left-drag orbit · Right-drag pan · Scroll zoom · Shift+Click to pin coords</div>
         </div>
       </section>
 
@@ -139,6 +167,7 @@
             <input type="text" id="insp-notes" placeholder="Optional note…" />
           </div>
           <div class="inspector-actions">
+            <button class="btn btn-sm" id="insp-copy" title="Copy exact item coordinates &amp; span to clipboard">📋 Copy Coords</button>
             <button class="btn btn-sm" id="insp-rotate">Rotate 90°</button>
             <button class="btn btn-sm" id="insp-dup">Duplicate</button>
             <button class="btn btn-sm danger" id="insp-delete">Delete</button>
@@ -149,6 +178,6 @@
   </div>
 
   <div class="toast" id="toast"></div>
-  <script type="module" src="./app.js?v=15"></script>
+  <script type="module" src="./app.js?v=33"></script>
 </body>
 </html>

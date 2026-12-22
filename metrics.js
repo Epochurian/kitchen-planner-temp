@@ -11,6 +11,8 @@
  *  - Baseline: compartment above double oven is counted as a 25L built-in microwave (not cabinet)
  */
 
+import { resolveKineticItem } from "./kinetic.js?v=17";
+
 const SINK_CUTOUTS_M2 = {
   sink: 0.52 * 0.42,       // ~0.218 m² standard single bowl
   xxl_sink: 0.85 * 0.45,   // ~0.383 m² 900mm XXL single bowl
@@ -42,16 +44,26 @@ export function computeVariantMetrics(variant) {
   const items = variant?.items || [];
 
   const worktopLines = [];
+  const extensionLines = [];
   const hobLines = [];
   const ovenLines = [];
   const fullCabLines = [];
   const reducedCabLines = [];
 
-  // Pre-collect hobs so we subtract any overlapping hob cutout from base worktops
+  // Collect static island base boxes (needed to compute non-overlapping area for pivoting wings at t=1)
+  const islandBaseBoxes = items
+    .filter((it) => it.category === "island" && !it.kinetic && !it.isExtra)
+    .map((it) => getFootprintBounds(it));
+
+  // Pre-collect hobs AND countertop-seated dressers (z ≈ 0.90) so we deduct their footprint from base worktop area
   const hobItems = items.filter((it) =>
     ["hob", "induction_full", "wok_burner"].includes(it.subType)
   );
   const hobBounds = hobItems.map((it) => ({ item: it, box: getFootprintBounds(it) }));
+  const counterDressers = items.filter((it) =>
+    it.category === "wall_cabinet" && (it.z || 0) >= 0.85 && (it.z || 0) <= 0.96 && (Number(it.h) || 0) > 0.3
+  );
+  const dresserBounds = counterDressers.map((it) => ({ item: it, box: getFootprintBounds(it) }));
 
   for (const it of items) {
     if (it.isExtra) continue;
@@ -74,7 +86,46 @@ export function computeVariantMetrics(variant) {
       continue;
     }
 
-    // 2. WORKTOP SURFACE AREA (m²)
+    // 2. WORKTOP SURFACE AREA (m²) — Closed state (t = 0) + Kinetic Extension gain at 100% (t = 1)
+    if (it.kinetic && (sub === "kinetic_leaf" || sub === "waterfall_bridge")) {
+      const k = it.kinetic;
+      let extraArea = 0;
+      let detail = "";
+      if (k.type === "slide_east") {
+        const dx = Math.min(w, Number(k.maxDx) || 1.15);
+        extraArea = dx * d;
+        detail = `+${Math.round(dx * 1000)} × ${Math.round(d * 1000)} mm slide extension`;
+      } else if (k.type === "opla_popup") {
+        extraArea = w * d;
+        detail = `+${Math.round(w * 1000)} × ${Math.round(d * 1000)} mm flush pop-up`;
+      } else if (k.type === "telescopic_table") {
+        const mw = Number(k.maxW) || w;
+        extraArea = mw * d;
+        detail = `+${Math.round(mw * 1000)} × ${Math.round(d * 1000)} mm telescopic pull-out`;
+      } else if (k.type === "butterfly_expand") {
+        if (k.role === "center_leaf") {
+          extraArea = w * d;
+          detail = `+${Math.round(w * 1000)} × ${Math.round(d * 1000)} mm butterfly center leaf`;
+        }
+      } else if (k.type === "pivot_ne") {
+        const resolved = resolveKineticItem(it, 1);
+        const wingBox = getFootprintBounds(resolved);
+        let ov = 0;
+        for (const ib of islandBaseBoxes) ov += overlapArea(wingBox, ib);
+        extraArea = Math.max(0, w * d - ov);
+        detail = `+${extraArea.toFixed(2)} m² pivoted overhang (net)`;
+      }
+      if (extraArea > 0.01) {
+        extensionLines.push({
+          id: `${it.id}_ext`,
+          label: `${label} (at 100% open)`,
+          detail,
+          value: extraArea,
+        });
+      }
+      continue;
+    }
+
     const isWorktopBase =
       cat === "base_cabinet" ||
       cat === "island" ||
@@ -106,6 +157,14 @@ export function computeVariantMetrics(variant) {
         if (ov > 0.01) {
           gross -= ov;
           deductions.push(`−${ov.toFixed(2)} m² ${hb.item.subType === "wok_burner" ? "wok" : "hob"}`);
+        }
+      }
+      // Subtract any countertop-seated dresser sitting on the back of this counter
+      for (const db of dresserBounds) {
+        const ov = overlapArea(myBox, db.box);
+        if (ov > 0.01) {
+          gross -= ov;
+          deductions.push(`−${ov.toFixed(2)} m² dresser`);
         }
       }
 
@@ -154,6 +213,19 @@ export function computeVariantMetrics(variant) {
           : `${Math.round(w * 1000)} mm extra-wide cavity`,
         value: isStd60 ? 70 : 100,
       });
+    } else if (sub === "oven_combi_tower") {
+      ovenLines.push({
+        id: `${it.id}_ov`,
+        label: "Eye-Level 60cm Single Oven (West Tower)",
+        detail: "600 mm standard oven cavity",
+        value: 70,
+      });
+      ovenLines.push({
+        id: `${it.id}_cmw`,
+        label: "Built-in Combi-Microwave (above oven)",
+        detail: "450 mm combi-MW cavity",
+        value: 45,
+      });
     } else if (sub === "combi_oven_base" || sub === "combi_tower") {
       ovenLines.push({
         id: it.id,
@@ -193,13 +265,42 @@ export function computeVariantMetrics(variant) {
     // 4 & 5. CABINET STORAGE VOLUME (L) — Full-depth vs Reduced-depth
     // Strictly EXCLUDE: under-sink units, open glass shelving, appliances, bins, console/tables, sliding leaves
     // NOTE: Baseline oak wardrobe IS included as full-depth storage (per user brief); pine console is excluded.
+    if (sub === "flush_fridge_french" || sub === "flush_fridge_twin" || sub === "flush_fridge_single") {
+      // Count ONLY the real full-depth overhead ceiling bridge cupboard above the flush fridge
+      const fridgeH = (sub === "flush_fridge_twin" || sub === "flush_fridge_single") ? 2.03 : 1.86;
+      const bridgeH = Math.max(0, h - fridgeH - 0.02);
+      if (bridgeH > 0.1) {
+        const volL = w * d * bridgeH * 1000;
+        fullCabLines.push({
+          id: `${it.id}_bridge`,
+          label: `${label} — Top Cupboard`,
+          detail: `${Math.round(w * 1000)} × ${Math.round(d * 1000)} × ${Math.round(bridgeH * 1000)} mm`,
+          value: volL,
+        });
+      }
+      continue;
+    }
+
     if (
       ["sink", "xxl_sink", "prep_sink", "glass_shelving", "dishwasher", "integrated_bin",
        "under_oven_base", "fridge", "wide_fridge", "washer",
-       "trolley", "sliding_top", "console", "table_oval", "table_rect",
+       "trolley", "sliding_top", "waterfall_bridge", "kinetic_leaf", "console", "table_oval", "table_rect",
        "radiator", "step_ladder", "ceiling_beam", "steel_column", "zinc_fascia",
-       "socket_double", "socket_usbc", "light_switch_4gang", "led_panel", "wall_mirror"].includes(sub)
+       "socket_double", "socket_usbc", "light_switch_4gang", "led_panel", "wall_mirror", "plinth_heater"].includes(sub)
     ) {
+      continue;
+    }
+
+    if (sub === "plinth_drawer") {
+      // Blum SPACE STEP toe-kick plinth drawer (110mm usable internal tray height, full-depth flat storage)
+      const usableH = 0.11;
+      const volL = w * d * usableH * 1000;
+      fullCabLines.push({
+        id: it.id,
+        label,
+        detail: `${Math.round(w * 1000)} × ${Math.round(d * 1000)} × 110 mm (Blum SPACE STEP)`,
+        value: volL,
+      });
       continue;
     }
 
@@ -246,6 +347,19 @@ export function computeVariantMetrics(variant) {
     if (sub === "wide_oven_tower") {
       // 2.66m tower minus 0.12m plinth minus 1.20m dual ovens = 1.34m usable cupboard height
       const usableH = Math.max(0, h - 0.12 - 1.20);
+      const volL = w * d * usableH * 1000;
+      fullCabLines.push({
+        id: `${it.id}_storage`,
+        label: `${label} (Upper + Lower Cupboards)`,
+        detail: `${Math.round(w * 1000)} × ${Math.round(d * 1000)} × ${Math.round(usableH * 1000)} mm`,
+        value: volL,
+      });
+      continue;
+    }
+
+    if (sub === "oven_combi_tower") {
+      // 2.69m tower minus 0.12m plinth minus 0.60m single oven minus 0.45m combi-MW = 1.52m usable cupboard height
+      const usableH = Math.max(0, h - 0.12 - 1.05);
       const volL = w * d * usableH * 1000;
       fullCabLines.push({
         id: `${it.id}_storage`,
@@ -334,11 +448,21 @@ export function computeVariantMetrics(variant) {
 
   const sum = (arr) => arr.reduce((acc, x) => acc + x.value, 0);
 
+  const worktopTotal = sum(worktopLines);
+  const extTotal = sum(extensionLines);
+  const hasExtension = extensionLines.length > 0;
   const fullCabTotal = sum(fullCabLines);
   const reducedCabTotal = sum(reducedCabLines);
 
   return {
-    worktop: { total: sum(worktopLines), lines: worktopLines, unit: "m²" },
+    hasExtension,
+    worktop: { total: worktopTotal, lines: worktopLines, unit: "m²" },
+    worktopExtended: {
+      total: worktopTotal + extTotal,
+      extra: extTotal,
+      lines: [...worktopLines, ...extensionLines],
+      unit: "m²",
+    },
     hob: { total: sum(hobLines), lines: hobLines, unit: "m²" },
     oven: { total: sum(ovenLines), lines: ovenLines, unit: "L" },
     fullCab: { total: fullCabTotal, lines: fullCabLines, unit: "L" },
@@ -382,6 +506,9 @@ export function computeAllDesignsComparison(data) {
       for (const k of ["worktop", "hob", "oven", "fullCab", "reducedCab", "totalCab"]) {
         deltas[k] = baseline ? pctDelta(metrics[k].total, baseline[k].total) : null;
       }
+      deltas.worktopExtended = (baseline && metrics.hasExtension)
+        ? pctDelta(metrics.worktopExtended.total, baseline.worktop.total)
+        : null;
       return {
         id: vid,
         name: v.name || vid,

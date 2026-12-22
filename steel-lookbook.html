@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stainless Steel Kitchen Lookbook — 300 Homes &amp; Taste Profiler</title>
+  <style>
+    :root {
+      --bg: #0c0e12;
+      --surface: #141821;
+      --surface-2: #1c222e;
+      --surface-3: #252d3d;
+      --border: #2a3345;
+      --border-hi: #3f4c66;
+      --text: #eef2f7;
+      --muted: #94a0b5;
+      --accent: #e09f3e;
+      --accent-soft: rgba(224, 159, 62, 0.16);
+      --r1: #ef4444;
+      --r2: #f97316;
+      --r3: #eab308;
+      --r4: #22c55e;
+      --r5: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── STICKY HEADER ── */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(12, 14, 18, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 22px;
+    }
+    .header-inner {
+      max-width: 1620px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .title-wrap h1 {
+      font-size: 1.12rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .title-wrap p {
+      font-size: 0.77rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .save-status {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 5px 10px;
+      border-radius: 99px;
+      white-space: nowrap;
+    }
+    .save-status.saving {
+      color: #fcd34d;
+      background: rgba(234, 179, 8, 0.12);
+      border-color: rgba(234, 179, 8, 0.35);
+    }
+    .save-status.warn {
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.14);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+    .nav-btn, .btn {
+      text-decoration: none;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.13s ease;
+    }
+    .nav-btn:hover, .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #111318;
+      font-weight: 700;
+    }
+    .btn.primary:hover { filter: brightness(1.08); color: #111318; }
+
+    /* ── MAIN CONTAINER ── */
+    main {
+      max-width: 1620px;
+      margin: 16px auto 80px;
+      padding: 0 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* ── PROGRESS & FILTER BAR ── */
+    .control-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .stats-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .progress-cluster {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .progress-text {
+      font-size: 0.84rem;
+      font-weight: 650;
+    }
+    .progress-bar-bg {
+      width: 160px;
+      height: 7px;
+      border-radius: 99px;
+      background: var(--surface-3);
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), #10b981);
+      transition: width 0.2s ease;
+    }
+    .dist-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .dist-chip {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .dist-chip strong { color: var(--text); }
+
+    .likert-legend {
+      font-size: 0.73rem;
+      color: var(--muted);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .likert-legend span b { color: var(--text); }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 99px;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .pill:hover { color: var(--text); border-color: var(--border-hi); }
+    .pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 650;
+    }
+
+    .right-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    select, .search-input {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 0.76rem;
+    }
+    .search-input { width: 175px; }
+    .search-input::placeholder { color: #6e7a90; }
+
+    .density {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .density button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.73rem;
+      font-weight: 600;
+      padding: 5px 9px;
+      cursor: pointer;
+    }
+    .density button.active { background: var(--accent-soft); color: var(--accent); }
+
+    /* ── GALLERY GRID ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 15px;
+    }
+    .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    @media (max-width: 1200px) { .grid.cols-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 860px) { .grid.cols-3, .grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .grid.cols-2, .grid.cols-3, .grid.cols-4 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.14s ease, transform 0.14s ease;
+    }
+    .card:hover { border-color: var(--border-hi); }
+    .card.rated-1 { border-color: rgba(239, 68, 68, 0.55); }
+    .card.rated-2 { border-color: rgba(249, 115, 22, 0.55); }
+    .card.rated-3 { border-color: rgba(234, 179, 8, 0.5); }
+    .card.rated-4 { border-color: rgba(34, 197, 94, 0.55); }
+    .card.rated-5 { border-color: rgba(16, 185, 129, 0.8); box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.25); }
+
+    .card-img-wrap {
+      position: relative;
+      aspect-ratio: 16 / 11;
+      background: #090b0f;
+      overflow: hidden;
+      cursor: zoom-in;
+    }
+    .card-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.22s ease;
+    }
+    .card-img-wrap:hover img { transform: scale(1.025); }
+
+    .badge-num {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(10, 12, 16, 0.8);
+      backdrop-filter: blur(6px);
+      color: #f3f4f6;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    .badge-seed {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: rgba(224, 159, 62, 0.9);
+      color: #111318;
+      font-size: 0.66rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .card-body {
+      padding: 10px 11px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .card-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.71rem;
+      color: var(--muted);
+    }
+    .card-src {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-src a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .card-src a:hover { color: var(--accent); text-decoration: underline; }
+
+    /* ── 5-POINT LIKERT CONTROL ── */
+    .likert {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+    .likert-btn {
+      height: 31px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.11s ease;
+    }
+    .likert-btn:hover { color: var(--text); border-color: var(--border-hi); transform: translateY(-1px); }
+    .likert-btn.active[data-val="1"] { background: rgba(239, 68, 68, 0.24); border-color: var(--r1); color: #fca5a5; }
+    .likert-btn.active[data-val="2"] { background: rgba(249, 115, 22, 0.24); border-color: var(--r2); color: #fdba74; }
+    .likert-btn.active[data-val="3"] { background: rgba(234, 179, 8, 0.22); border-color: var(--r3); color: #fde047; }
+    .likert-btn.active[data-val="4"] { background: rgba(34, 197, 94, 0.22); border-color: var(--r4); color: #86efac; }
+    .likert-btn.active[data-val="5"] { background: rgba(16, 185, 129, 0.3); border-color: var(--r5); color: #6ee7b7; }
+
+    .note-input {
+      width: 100%;
+      background: #10141c;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 8px;
+      color: var(--text);
+      font-size: 0.76rem;
+      font-family: inherit;
+      transition: border-color 0.12s ease;
+    }
+    .note-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      background: #131823;
+    }
+    .note-input::placeholder { color: #5b667a; }
+    .note-input.has-note { border-color: rgba(224, 159, 62, 0.45); }
+
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 0;
+    }
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--border-hi);
+      border-radius: 14px;
+      padding: 46px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    /* ── RAPID-RATE LIGHTBOX ── */
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(6, 8, 12, 0.94);
+      backdrop-filter: blur(10px);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .lightbox.open { display: flex; }
+    .lb-shell {
+      width: min(1220px, 97vw);
+      max-height: 95vh;
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.8);
+    }
+    .lb-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+    }
+    .lb-top-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .lb-idx { font-weight: 700; color: var(--accent); flex-shrink: 0; }
+    .lb-caption { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lb-top-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .auto-adv-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .auto-adv-label input { accent-color: var(--accent); cursor: pointer; }
+
+    .lb-stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      background: #07090d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .lb-stage img {
+      max-width: 100%;
+      max-height: 66vh;
+      object-fit: contain;
+      display: block;
+    }
+    .lb-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: rgba(12, 14, 18, 0.8);
+      border: 1px solid rgba(255,255,255,0.22);
+      color: #fff;
+      font-size: 1.35rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lb-nav:hover { border-color: var(--accent); color: var(--accent); }
+    .lb-prev { left: 14px; }
+    .lb-next { right: 14px; }
+
+    .lb-controls {
+      padding: 13px 16px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 310px minmax(0, 1fr);
+      gap: 14px;
+      align-items: center;
+    }
+    @media (max-width: 760px) {
+      .lb-controls { grid-template-columns: 1fr; }
+    }
+    .lb-likert-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .lb-likert-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.67rem;
+      color: var(--muted);
+    }
+    .lb-controls .likert-btn { height: 38px; font-size: 0.92rem; }
+    .lb-note-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .lb-note-wrap .note-input {
+      padding: 9px 11px;
+      font-size: 0.84rem;
+    }
+    .lb-shortcuts {
+      font-size: 0.7rem;
+      color: #748096;
+    }
+    .lb-shortcuts kbd {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: inherit;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="title-wrap">
+        <h1>Stainless Steel Kitchen Lookbook — 300 Homes</h1>
+        <p>Rate kitchens 1–5 and jot brief notes. Every rating &amp; note auto-saves straight to disk for taste-pattern analysis.</p>
+      </div>
+      <div class="header-right">
+        <span class="save-status" id="save-status">✓ Synced to disk</span>
+        <button type="button" class="btn primary" id="btn-rapid-rate">⚡ Rapid-Rate Mode</button>
+        <button type="button" class="btn" id="btn-export-json">Export JSON</button>
+        <a class="nav-btn" href="index.html">← 2D / 3D Planner</a>
+        <a class="nav-btn" href="waterfall-combos.html">Material Matrix</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="control-bar" aria-label="Progress and filters">
+      <div class="stats-row">
+        <div class="progress-cluster">
+          <span class="progress-text" id="progress-text">Rated: 0 / 300</span>
+          <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-fill"></div></div>
+          <div class="dist-chips" id="dist-chips"></div>
+        </div>
+        <div class="likert-legend">
+          <span><b>1</b> Hate</span>
+          <span><b>2</b> Dislike</span>
+          <span><b>3</b> Neutral</span>
+          <span><b>4</b> Like</span>
+          <span><b>5</b> Love</span>
+        </div>
+      </div>
+
+      <div class="filter-row">
+        <div class="pills" id="filter-pills">
+          <button type="button" class="pill active" data-filter="all">All (300)</button>
+          <button type="button" class="pill" data-filter="unrated">Unrated</button>
+          <button type="button" class="pill" data-filter="rated">Rated</button>
+          <button type="button" class="pill" data-filter="5">5 — Love</button>
+          <button type="button" class="pill" data-filter="4-5">4–5 Likes</button>
+          <button type="button" class="pill" data-filter="3">3 — Neutral</button>
+          <button type="button" class="pill" data-filter="1-2">1–2 Dislikes</button>
+          <button type="button" class="pill" data-filter="noted">Has Note</button>
+          <button type="button" class="pill" data-filter="seed">Seed Pages</button>
+        </div>
+
+        <div class="right-controls">
+          <select id="cat-select" aria-label="Filter by source or category">
+            <option value="all">All Sources</option>
+          </select>
+          <input type="search" id="search-input" class="search-input" placeholder="Search notes or source..." />
+          <select id="sort-select" aria-label="Sort order">
+            <option value="default">Order: Curated Mix</option>
+            <option value="high">Highest Rated First</option>
+            <option value="low">Lowest Rated First</option>
+            <option value="recent">Recently Rated</option>
+          </select>
+          <div class="density" role="group" aria-label="Columns">
+            <button type="button" data-cols="2">2</button>
+            <button type="button" class="active" data-cols="3">3</button>
+            <button type="button" data-cols="4">4</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid cols-3" id="gallery-grid"></div>
+    <div class="pager" id="gallery-pager"></div>
+  </main>
+
+  <!-- ── RAPID-RATE LIGHTBOX ── -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Kitchen rating lightbox">
+    <div class="lb-shell">
+      <div class="lb-top">
+        <div class="lb-top-left">
+          <span class="lb-idx" id="lb-idx"></span>
+          <span class="lb-caption" id="lb-caption"></span>
+        </div>
+        <div class="lb-top-right">
+          <label class="auto-adv-label" title="Automatically move to the next photo right after clicking or pressing 1–5">
+            <input type="checkbox" id="chk-auto-advance" checked />
+            Auto-advance on rating
+          </label>
+          <a class="nav-btn" id="lb-src-link" href="#" target="_blank" rel="noopener">Source ↗</a>
+          <button type="button" class="btn" id="lb-close">✕ Close</button>
+        </div>
+      </div>
+
+      <div class="lb-stage">
+        <img id="lb-img" alt="Stainless steel kitchen" />
+        <button type="button" class="lb-nav lb-prev" id="lb-prev" aria-label="Previous">‹</button>
+        <button type="button" class="lb-nav lb-next" id="lb-next" aria-label="Next">›</button>
+      </div>
+
+      <div class="lb-controls">
+        <div class="lb-likert-wrap">
+          <div class="likert" id="lb-likert">
+            <button type="button" class="likert-btn" data-val="1">1</button>
+            <button type="button" class="likert-btn" data-val="2">2</button>
+            <button type="button" class="likert-btn" data-val="3">3</button>
+            <button type="button" class="likert-btn" data-val="4">4</button>
+            <button type="button" class="likert-btn" data-val="5">5</button>
+          </div>
+          <div class="lb-likert-labels">
+            <span>1 Hate</span><span>2 Dislike</span><span>3 Neutral</span><span>4 Like</span><span>5 Love</span>
+          </div>
+        </div>
+        <div class="lb-note-wrap">
+          <input type="text" id="lb-note" class="note-input" placeholder="Brief note (e.g. love matte finish & stone splashback, hate overhead cabinets)..." />
+          <div class="lb-shortcuts">
+            Keys: <kbd>1</kbd>–<kbd>5</kbd> rate · <kbd>N</kbd> type note · <kbd>Enter</kbd> save note &amp; next · <kbd>←</kbd>/<kbd>→</kbd> navigate · <kbd>Esc</kbd> close
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LS_KEY = 'epochurian_steel_lookbook_feedback_v1';
+    const PAGE_SIZE = 48;
+
+    const state = {
+      catalog: [],
+      feedback: {}, // { "1": { rating: 4, note: "...", updatedAt: "..." } }
+      filter: 'all',
+      category: 'all',
+      search: '',
+      sort: 'default',
+      cols: 3,
+      visibleCount: PAGE_SIZE,
+      filtered: [],
+      lbPos: -1,
+      diskAvailable: true,
+    };
+
+    const noteTimers = new Map();
+
+    function setSaveStatus(mode, text) {
+      const el = document.getElementById('save-status');
+      el.className = 'save-status' + (mode ? ' ' + mode : '');
+      el.textContent = text;
+    }
+
+    function mirrorLocal() {
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify({
+          updatedAt: new Date().toISOString(),
+          items: state.feedback
+        }));
+      } catch (_) {}
+    }
+
+    async function persistItem(id, patch) {
+      const k = String(id);
+      const now = new Date().toISOString();
+      const cur = state.feedback[k] ? { ...state.feedback[k] } : {};
+      if ('rating' in patch) {
+        if (patch.rating == null) delete cur.rating;
+        else cur.rating = patch.rating;
+      }
+      if ('note' in patch) {
+        const trimmed = (patch.note || '').trim();
+        if (trimmed) cur.note = trimmed;
+        else delete cur.note;
+      }
+      if (cur.rating != null || cur.note) {
+        cur.updatedAt = now;
+        state.feedback[k] = cur;
+      } else {
+        delete state.feedback[k];
+      }
+
+      mirrorLocal();
+      updateStatsUI();
+
+      setSaveStatus('saving', 'Saving...');
+      try {
+        const res = await fetch('/api/steel-lookbook/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: k, ...patch, updatedAt: now })
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        state.diskAvailable = true;
+        setSaveStatus('', '✓ Saved to disk');
+      } catch (_) {
+        state.diskAvailable = false;
+        setSaveStatus('warn', 'Saved locally (offline)');
+      }
+    }
+
+    async function loadInitialData() {
+      const [catRes, fbRes] = await Promise.all([
+        fetch('steel-lookbook/catalog.json?v=1'),
+        fetch('/api/steel-lookbook/feedback').catch(() => null)
+      ]);
+      state.catalog = await catRes.json();
+
+      let diskItems = {};
+      if (fbRes && fbRes.ok) {
+        const d = await fbRes.json();
+        if (d && d.items && typeof d.items === 'object') diskItems = d.items;
+      } else {
+        state.diskAvailable = false;
+        setSaveStatus('warn', 'Local save mode');
+      }
+
+      // Merge any localStorage entries if disk is empty
+      let lsItems = {};
+      try {
+        const raw = localStorage.getItem(LS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.items) lsItems = parsed.items;
+        }
+      } catch (_) {}
+
+      state.feedback = Object.keys(diskItems).length > 0 ? diskItems : lsItems;
+      populateCategoryDropdown();
+      updateStatsUI();
+      applyFiltersAndRender();
+    }
+
+    function populateCategoryDropdown() {
+      const counts = {};
+      state.catalog.forEach(item => {
+        counts[item.category] = (counts[item.category] || 0) + 1;
+      });
+      const sel = document.getElementById('cat-select');
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      sel.innerHTML = `<option value="all">All Sources (${state.catalog.length})</option>` +
+        entries.map(([cat, n]) => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)} (${n})</option>`).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function updateStatsUI() {
+      const total = state.catalog.length || 300;
+      const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+      let rated = 0, noted = 0;
+      for (const item of state.catalog) {
+        const fb = state.feedback[String(item.id)];
+        if (!fb) continue;
+        if (fb.rating >= 1 && fb.rating <= 5) {
+          rated++;
+          dist[fb.rating]++;
+        }
+        if (fb.note && fb.note.trim()) noted++;
+      }
+
+      document.getElementById('progress-text').textContent = `Rated: ${rated} / ${total}`;
+      document.getElementById('progress-fill').style.width = `${Math.round((rated / total) * 100)}%`;
+      document.getElementById('dist-chips').innerHTML = `
+        <span class="dist-chip">5★ <strong>${dist[5]}</strong></span>
+        <span class="dist-chip">4★ <strong>${dist[4]}</strong></span>
+        <span class="dist-chip">3★ <strong>${dist[3]}</strong></span>
+        <span class="dist-chip">2★ <strong>${dist[2]}</strong></span>
+        <span class="dist-chip">1★ <strong>${dist[1]}</strong></span>
+        <span class="dist-chip">Notes <strong>${noted}</strong></span>
+      `;
+    }
+
+    function computeFiltered() {
+      const q = state.search.trim().toLowerCase();
+      let list = state.catalog.filter(item => {
+        const fb = state.feedback[String(item.id)] || {};
+        const r = fb.rating || 0;
+        const note = (fb.note || '').trim();
+
+        if (state.filter === 'unrated' && r > 0) return false;
+        if (state.filter === 'rated' && r === 0) return false;
+        if (state.filter === '5' && r !== 5) return false;
+        if (state.filter === '4-5' && r < 4) return false;
+        if (state.filter === '3' && r !== 3) return false;
+        if (state.filter === '1-2' && (r === 0 || r > 2)) return false;
+        if (state.filter === 'noted' && !note) return false;
+        if (state.filter === 'seed' && !item.is_seed) return false;
+
+        if (state.category !== 'all' && item.category !== state.category) return false;
+
+        if (q) {
+          const hay = `${item.id} ${item.source} ${item.category} ${item.caption} ${note}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (state.sort === 'high') {
+        list.sort((a, b) => ((state.feedback[b.id]?.rating || 0) - (state.feedback[a.id]?.rating || 0)) || (a.id - b.id));
+      } else if (state.sort === 'low') {
+        list.sort((a, b) => {
+          const ra = state.feedback[a.id]?.rating || 99;
+          const rb = state.feedback[b.id]?.rating || 99;
+          return (ra - rb) || (a.id - b.id);
+        });
+      } else if (state.sort === 'recent') {
+        list.sort((a, b) => {
+          const ta = state.feedback[a.id]?.updatedAt || '';
+          const tb = state.feedback[b.id]?.updatedAt || '';
+          return tb.localeCompare(ta) || (a.id - b.id);
+        });
+      }
+      return list;
+    }
+
+    function applyFiltersAndRender(resetPaging = true) {
+      if (resetPaging) state.visibleCount = PAGE_SIZE;
+      state.filtered = computeFiltered();
+      renderGrid();
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById('gallery-grid');
+      const pager = document.getElementById('gallery-pager');
+      const total = state.filtered.length;
+
+      if (total === 0) {
+        grid.innerHTML = '';
+        pager.innerHTML = `<div class="empty-state" style="width:100%"><h3>No kitchens match this filter</h3><p style="margin-top:6px">Try switching back to All or clearing your search.</p></div>`;
+        return;
+      }
+
+      const shown = Math.min(total, state.visibleCount);
+      const slice = state.filtered.slice(0, shown);
+
+      grid.innerHTML = slice.map((item, idx) => {
+        const fb = state.feedback[String(item.id)] || {};
+        const r = fb.rating || 0;
+        const note = fb.note || '';
+        const ratedCls = r ? `rated-${r}` : '';
+        const likertBtns = [1, 2, 3, 4, 5].map(v =>
+          `<button type="button" class="likert-btn ${r === v ? 'active' : ''}" data-id="${item.id}" data-val="${v}" title="Rate ${v}/5">${v}</button>`
+        ).join('');
+
+        return `
+          <article class="card ${ratedCls}" data-card-id="${item.id}">
+            <div class="card-img-wrap" data-open-lb="${idx}">
+              <img src="${item.file}" alt="${escapeHtml(item.caption)}" loading="lazy" />
+              <span class="badge-num">#${String(item.id).padStart(3, '0')}</span>
+              ${item.is_seed ? '<span class="badge-seed">Seed</span>' : ''}
+            </div>
+            <div class="card-body">
+              <div class="card-meta">
+                <span class="card-src" title="${escapeHtml(item.caption)}">
+                  <a href="${escapeHtml(item.page_url)}" target="_blank" rel="noopener">${escapeHtml(item.source)}</a> · ${escapeHtml(item.category)}
+                </span>
+              </div>
+              <div class="likert">${likertBtns}</div>
+              <input
+                type="text"
+                class="note-input ${note ? 'has-note' : ''}"
+                data-note-id="${item.id}"
+                value="${escapeHtml(note)}"
+                placeholder="Brief note (what works or doesn't)..."
+              />
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      if (shown < total) {
+        const left = total - shown;
+        const nextBatch = Math.min(PAGE_SIZE, left);
+        pager.innerHTML = `
+          <button type="button" class="btn primary" id="btn-more">Load ${nextBatch} More (${left} left)</button>
+          <button type="button" class="btn" id="btn-all">Show All ${total}</button>
+        `;
+        document.getElementById('btn-more').addEventListener('click', () => {
+          state.visibleCount += PAGE_SIZE;
+          renderGrid();
+        });
+        document.getElementById('btn-all').addEventListener('click', () => {
+          state.visibleCount = total;
+          renderGrid();
+        });
+      } else {
+        pager.innerHTML = `<span style="font-size:0.78rem;color:var(--muted)">Showing all ${total} kitchen${total === 1 ? '' : 's'}</span>`;
+      }
+    }
+
+    function syncCardUI(id) {
+      const card = document.querySelector(`.card[data-card-id="${id}"]`);
+      if (!card) return;
+      const fb = state.feedback[String(id)] || {};
+      const r = fb.rating || 0;
+      const note = fb.note || '';
+      card.classList.remove('rated-1', 'rated-2', 'rated-3', 'rated-4', 'rated-5');
+      if (r) card.classList.add(`rated-${r}`);
+      card.querySelectorAll('.likert-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.val) === r);
+      });
+      const inp = card.querySelector('.note-input');
+      if (inp && document.activeElement !== inp) {
+        inp.value = note;
+      }
+      if (inp) inp.classList.toggle('has-note', Boolean(note.trim()));
+    }
+
+    function rateItem(id, val, toggleOffIfSame = true) {
+      const cur = state.feedback[String(id)]?.rating || 0;
+      const next = (toggleOffIfSame && cur === val) ? null : val;
+      persistItem(id, { rating: next });
+      syncCardUI(id);
+      if (state.lbPos >= 0 && state.filtered[state.lbPos]?.id === id) {
+        syncLightboxUI();
+      }
+    }
+
+    // ── LIGHTBOX / RAPID-RATE MODE ──
+    function openLightbox(pos) {
+      if (!state.filtered.length) return;
+      state.lbPos = Math.max(0, Math.min(pos, state.filtered.length - 1));
+      document.getElementById('lightbox').classList.add('open');
+      syncLightboxUI();
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.remove('open');
+      state.lbPos = -1;
+    }
+
+    function syncLightboxUI() {
+      if (state.lbPos < 0 || state.lbPos >= state.filtered.length) return;
+      const item = state.filtered[state.lbPos];
+      const fb = state.feedback[String(item.id)] || {};
+      const r = fb.rating || 0;
+      const note = fb.note || '';
+
+      document.getElementById('lb-img').src = item.file;
+      document.getElementById('lb-idx').textContent = `#${String(item.id).padStart(3, '0')} (${state.lbPos + 1} / ${state.filtered.length})`;
+      document.getElementById('lb-caption').textContent = `${item.source} · ${item.category}${item.caption ? ' — ' + item.caption : ''}`;
+      document.getElementById('lb-src-link').href = item.page_url;
+
+      document.querySelectorAll('#lb-likert .likert-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.val) === r);
+      });
+      const lbNote = document.getElementById('lb-note');
+      lbNote.value = note;
+      lbNote.classList.toggle('has-note', Boolean(note.trim()));
+
+      // Preload next image for zero-lag triage
+      const nextItem = state.filtered[state.lbPos + 1];
+      if (nextItem) {
+        const pre = new Image();
+        pre.src = nextItem.file;
+      }
+    }
+
+    function stepLightbox(delta) {
+      if (!state.filtered.length) return;
+      state.lbPos = (state.lbPos + delta + state.filtered.length) % state.filtered.length;
+      syncLightboxUI();
+    }
+
+    // ── EVENT WIRING ──
+    document.getElementById('gallery-grid').addEventListener('click', e => {
+      const btn = e.target.closest('.likert-btn');
+      if (btn) {
+        rateItem(Number(btn.dataset.id), Number(btn.dataset.val), true);
+        return;
+      }
+      const openEl = e.target.closest('[data-open-lb]');
+      if (openEl) {
+        openLightbox(Number(openEl.dataset.openLb));
+      }
+    });
+
+    document.getElementById('gallery-grid').addEventListener('input', e => {
+      const inp = e.target.closest('.note-input');
+      if (!inp) return;
+      const id = Number(inp.dataset.noteId);
+      inp.classList.toggle('has-note', Boolean(inp.value.trim()));
+      clearTimeout(noteTimers.get(id));
+      noteTimers.set(id, setTimeout(() => {
+        persistItem(id, { note: inp.value });
+      }, 350));
+    });
+
+    document.getElementById('filter-pills').addEventListener('click', e => {
+      const pill = e.target.closest('.pill');
+      if (!pill) return;
+      state.filter = pill.dataset.filter;
+      document.querySelectorAll('#filter-pills .pill').forEach(p => p.classList.toggle('active', p === pill));
+      applyFiltersAndRender(true);
+    });
+
+    document.getElementById('cat-select').addEventListener('change', e => {
+      state.category = e.target.value;
+      applyFiltersAndRender(true);
+    });
+
+    document.getElementById('search-input').addEventListener('input', e => {
+      state.search = e.target.value;
+      applyFiltersAndRender(true);
+    });
+
+    document.getElementById('sort-select').addEventListener('change', e => {
+      state.sort = e.target.value;
+      applyFiltersAndRender(true);
+    });
+
+    document.querySelectorAll('.density button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.cols = Number(btn.dataset.cols);
+        document.querySelectorAll('.density button').forEach(b => b.classList.toggle('active', b === btn));
+        document.getElementById('gallery-grid').className = `grid cols-${state.cols}`;
+      });
+    });
+
+    document.getElementById('btn-rapid-rate').addEventListener('click', () => {
+      // Jump straight to first unrated image in current filtered view (or #1 if all rated)
+      const firstUnrated = state.filtered.findIndex(it => !state.feedback[String(it.id)]?.rating);
+      openLightbox(firstUnrated >= 0 ? firstUnrated : 0);
+    });
+
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const exportPayload = {
+        exportedAt: new Date().toISOString(),
+        totalImages: state.catalog.length,
+        ratedCount: Object.values(state.feedback).filter(x => x.rating).length,
+        feedback: state.feedback,
+      };
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'steel-lookbook-ratings.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    // Lightbox events
+    document.getElementById('lb-close').addEventListener('click', closeLightbox);
+    document.getElementById('lightbox').addEventListener('click', e => {
+      if (e.target.id === 'lightbox') closeLightbox();
+    });
+    document.getElementById('lb-prev').addEventListener('click', () => stepLightbox(-1));
+    document.getElementById('lb-next').addEventListener('click', () => stepLightbox(1));
+
+    document.getElementById('lb-likert').addEventListener('click', e => {
+      const btn = e.target.closest('.likert-btn');
+      if (!btn || state.lbPos < 0) return;
+      const item = state.filtered[state.lbPos];
+      rateItem(item.id, Number(btn.dataset.val), false);
+      if (document.getElementById('chk-auto-advance').checked) {
+        setTimeout(() => stepLightbox(1), 140);
+      }
+    });
+
+    let lbNoteTimer = null;
+    document.getElementById('lb-note').addEventListener('input', e => {
+      if (state.lbPos < 0) return;
+      const item = state.filtered[state.lbPos];
+      const val = e.target.value;
+      e.target.classList.toggle('has-note', Boolean(val.trim()));
+      clearTimeout(lbNoteTimer);
+      lbNoteTimer = setTimeout(() => {
+        persistItem(item.id, { note: val });
+        syncCardUI(item.id);
+      }, 280);
+    });
+
+    document.getElementById('lb-note').addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (state.lbPos < 0) return;
+        const item = state.filtered[state.lbPos];
+        clearTimeout(lbNoteTimer);
+        persistItem(item.id, { note: e.target.value });
+        syncCardUI(item.id);
+        e.target.blur();
+        stepLightbox(1);
+      } else if (e.key === 'Escape') {
+        e.stopPropagation();
+        e.target.blur();
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (!document.getElementById('lightbox').classList.contains('open')) return;
+      const inInput = document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA');
+      if (inInput) return;
+
+      if (e.key === 'Escape') {
+        closeLightbox();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepLightbox(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepLightbox(1);
+      } else if (['1', '2', '3', '4', '5'].includes(e.key)) {
+        e.preventDefault();
+        const item = state.filtered[state.lbPos];
+        if (!item) return;
+        rateItem(item.id, Number(e.key), false);
+        if (document.getElementById('chk-auto-advance').checked) {
+          setTimeout(() => stepLightbox(1), 140);
+        }
+      } else if (e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        document.getElementById('lb-note').focus();
+      }
+    });
+
+    loadInitialData();
+  </script>
+</body>
+</html>

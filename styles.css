@@ -84,6 +84,16 @@ html, body {
   gap: 8px;
 }
 
+.kinetic-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  background: rgba(59, 130, 246, 0.10);
+}
+
 select, button, input {
   font-family: inherit;
   font-size: 12px;
@@ -293,6 +303,40 @@ select, button, input {
   font-size: 10.5px;
   font-family: var(--mono);
   pointer-events: none;
+}
+
+.coord-hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-family: var(--mono);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  pointer-events: none;
+  z-index: 12;
+  white-space: nowrap;
+}
+
+.coord-hud-2d {
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  color: #f8fafc;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+
+.coord-hud-3d {
+  background: rgba(15, 18, 22, 0.86);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(59, 130, 246, 0.45);
+  color: #e2e8f0;
+}
+
+.coord-hud.pin-active {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.45);
 }
 
 /* Inspector drawer */

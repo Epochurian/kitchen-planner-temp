@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Island Material Matrix — Upper Worktop × Lower Worktop × Cabinet Fronts</title>
+  <style>
+    :root {
+      --bg: #0d0f13;
+      --surface: #151820;
+      --surface-2: #1c212c;
+      --surface-3: #242a38;
+      --border: #2a3242;
+      --border-hi: #3c475e;
+      --text: #eef1f6;
+      --muted: #98a2b3;
+      --accent: #e09f3e;
+      --accent-soft: rgba(224, 159, 62, 0.14);
+      --steel: #94a3b8;
+      --granite: #d4b895;
+      --laminate: #8fb89d;
+      --heart: #f43f5e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── HEADER ── */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 45;
+      background: rgba(13, 15, 19, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 13px 24px;
+    }
+    .header-inner {
+      max-width: 1580px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .title-block h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .title-block p {
+      font-size: 0.79rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .nav-links { display: flex; gap: 8px; flex-wrap: wrap; }
+    .nav-btn {
+      text-decoration: none;
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.79rem;
+      font-weight: 500;
+      transition: all 0.14s ease;
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    main {
+      max-width: 1580px;
+      margin: 20px auto 80px;
+      padding: 0 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 26px;
+    }
+
+    /* ── 3-LAYER COMPOSITE FRAME ── */
+    .layer-stack {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #090b0f;
+      overflow: hidden;
+    }
+    .layer-stack img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
+    .layer-stack .layer-cabinet { z-index: 1; }
+    .layer-stack .layer-lower   { z-index: 2; }
+    .layer-stack .layer-upper   { z-index: 3; }
+
+    /* ── INTERACTIVE 3-COMPONENT STUDIO ── */
+    .studio {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(360px, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1100px) {
+      .studio { grid-template-columns: 1fr; }
+    }
+    .stage-wrap {
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      cursor: zoom-in;
+      position: relative;
+    }
+    .stage-zoom-hint {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      z-index: 5;
+      background: rgba(13, 15, 19, 0.78);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #e5e7eb;
+      font-size: 0.72rem;
+      padding: 4px 9px;
+      border-radius: 6px;
+      pointer-events: none;
+    }
+    .stage-caption {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 13px;
+    }
+    .stage-title {
+      font-size: 1.02rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+    .stage-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .comp-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.74rem;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .comp-pill .role {
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .fam-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .fam-dot.steel    { background: var(--steel); }
+    .fam-dot.granite  { background: var(--granite); }
+    .fam-dot.laminate { background: var(--laminate); }
+
+    .stage-actions {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.14s ease;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      pointer-events: auto;
+    }
+    .btn:disabled:hover { border-color: var(--border); color: var(--text); }
+    .ms-note {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid var(--border);
+      font-size: 0.69rem;
+      color: #8b95a7;
+      line-height: 1.35;
+    }
+    .btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .btn.heart.active {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: var(--heart);
+      color: #fb7185;
+    }
+
+    /* ── STUDIO SWATCH PICKERS (3 COMPONENTS) ── */
+    .studio-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .picker-group {
+      background: rgba(255,255,255,0.015);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+    }
+    .picker-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    .picker-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .picker-current {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .swatch-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 6px 4px 4px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      color: var(--text);
+      text-align: left;
+      transition: all 0.12s ease;
+      min-width: 0;
+    }
+    .swatch-btn:hover { border-color: var(--border-hi); background: var(--surface-3); }
+    .swatch-btn.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 1px rgba(224, 159, 62, 0.35);
+    }
+    .swatch-btn img {
+      width: 34px;
+      height: 24px;
+      border-radius: 5px;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .swatch-name {
+      font-size: 0.72rem;
+      font-weight: 500;
+      line-height: 1.18;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    /* ── MATRIX SECTION & MULTISELECT TOOLBAR ── */
+    .matrix-section {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .matrix-toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+    .toolbar-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .dropdowns-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      flex: 1 1 680px;
+    }
+
+    /* ── CUSTOM MULTISELECT DROPDOWN ── */
+    .ms-wrap {
+      position: relative;
+      flex: 1 1 215px;
+      min-width: 210px;
+      max-width: 310px;
+    }
+    .ms-field-label {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .ms-trigger {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 11px;
+      color: var(--text);
+      font-size: 0.81rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      text-align: left;
+    }
+    .ms-trigger:hover { border-color: var(--border-hi); }
+    .ms-wrap.open .ms-trigger {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(224, 159, 62, 0.2);
+    }
+    .ms-trigger.filtered {
+      border-color: rgba(224, 159, 62, 0.65);
+    }
+    .ms-summary {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+    .ms-count-badge {
+      background: var(--surface-3);
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 99px;
+      flex-shrink: 0;
+    }
+    .ms-trigger.filtered .ms-count-badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .ms-caret {
+      font-size: 0.65rem;
+      color: var(--muted);
+      transition: transform 0.14s ease;
+      flex-shrink: 0;
+    }
+    .ms-wrap.open .ms-caret { transform: rotate(180deg); color: var(--accent); }
+
+    .ms-panel {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      width: 300px;
+      max-width: min(320px, 92vw);
+      background: #171b24;
+      border: 1px solid var(--border-hi);
+      border-radius: 12px;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.62);
+      z-index: 60;
+      padding: 10px;
+    }
+    .ms-wrap.open .ms-panel { display: block; }
+
+    .ms-panel-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      gap: 6px;
+    }
+    .ms-panel-title {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .ms-mini-btns { display: flex; gap: 6px; }
+    .ms-mini-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .ms-mini-btn:hover { color: var(--accent); border-color: var(--accent); }
+
+    .ms-family {
+      margin-bottom: 8px;
+    }
+    .ms-family:last-child { margin-bottom: 0; }
+    .ms-family-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      user-select: none;
+    }
+    .ms-family-row:hover { background: rgba(255,255,255,0.04); color: var(--text); }
+    .ms-opt-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin-top: 2px;
+      padding-left: 10px;
+    }
+    .ms-opt {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 7px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 0.79rem;
+      color: var(--text);
+      user-select: none;
+      transition: background 0.1s ease;
+    }
+    .ms-opt:hover { background: var(--surface-2); }
+    .ms-opt input[type="checkbox"],
+    .ms-family-row input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 14px;
+      height: 14px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ms-opt img {
+      width: 28px;
+      height: 19px;
+      border-radius: 4px;
+      object-fit: cover;
+      border: 1px solid rgba(255,255,255,0.12);
+      flex-shrink: 0;
+    }
+
+    /* ── SECONDARY FILTER & SORT BAR ── */
+    .toolbar-bottom {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 11px;
+      border-top: 1px solid var(--border);
+    }
+    .quick-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 99px;
+      cursor: pointer;
+      transition: all 0.13s ease;
+    }
+    .pill:hover { color: var(--text); border-color: var(--border-hi); }
+    .pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .pill.heart-pill.active {
+      background: rgba(244, 63, 94, 0.16);
+      border-color: var(--heart);
+      color: #fb7185;
+    }
+
+    .toolbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .result-count {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .result-count strong { color: var(--text); }
+    .sort-select {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .density-group {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .density-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 5px 9px;
+      cursor: pointer;
+    }
+    .density-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* ── MATRIX GRID ── */
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .matrix-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .matrix-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .matrix-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    @media (max-width: 1180px) {
+      .matrix-grid.cols-4 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 860px) {
+      .matrix-grid.cols-3, .matrix-grid.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .matrix-grid.cols-2, .matrix-grid.cols-3, .matrix-grid.cols-4 { grid-template-columns: 1fr; }
+    }
+
+    .combo-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .combo-card:hover {
+      border-color: var(--border-hi);
+      transform: translateY(-2px);
+    }
+    .combo-card.in-studio {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(224, 159, 62, 0.35);
+    }
+    .card-visual {
+      position: relative;
+      cursor: zoom-in;
+    }
+    .card-heart {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      z-index: 6;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(13, 15, 19, 0.72);
+      backdrop-filter: blur(6px);
+      color: #cbd5e1;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.13s ease;
+    }
+    .card-heart:hover { transform: scale(1.08); border-color: var(--heart); color: #fb7185; }
+    .card-heart.saved {
+      background: rgba(244, 63, 94, 0.9);
+      border-color: #fb7185;
+      color: #fff;
+    }
+
+    .card-body {
+      padding: 11px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .card-title {
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.35;
+    }
+    .card-specs {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.73rem;
+      color: var(--muted);
+    }
+    .spec-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .spec-role {
+      color: #7c879b;
+      min-width: 58px;
+      font-weight: 500;
+    }
+    .spec-val {
+      color: #d6dce8;
+      font-weight: 500;
+    }
+    .card-foot {
+      margin-top: auto;
+      padding-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .card-tag {
+      font-size: 0.69rem;
+      color: var(--muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 99px;
+    }
+    .card-studio-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.71rem;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .card-studio-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── PAGINATION & EMPTY STATE ── */
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 0;
+    }
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--border-hi);
+      border-radius: 14px;
+      padding: 44px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty-state h3 { color: var(--text); font-size: 1rem; margin-bottom: 6px; }
+    .empty-state p { font-size: 0.84rem; margin-bottom: 14px; }
+
+    /* ── LIGHTBOX ── */
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(7, 9, 13, 0.92);
+      backdrop-filter: blur(10px);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .lightbox.open { display: flex; }
+    .lb-box {
+      width: min(1160px, 96vw);
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 28px 80px rgba(0,0,0,0.75);
+    }
+    .lb-media { position: relative; }
+    .lb-nav {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 8;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: rgba(13, 15, 19, 0.78);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+      font-size: 1.25rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lb-nav:hover { border-color: var(--accent); color: var(--accent); }
+    .lb-prev { left: 14px; }
+    .lb-next { right: 14px; }
+    .lb-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 8;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(13, 15, 19, 0.8);
+      border: 1px solid rgba(255,255,255,0.2);
+      color: #fff;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+    .lb-close:hover { border-color: var(--accent); color: var(--accent); }
+    .lb-bar {
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .lb-title { font-size: 0.98rem; font-weight: 650; }
+    .lb-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="title-block">
+        <h1>Island Material Matrix — 3-Component Explorer</h1>
+        <p>324 weight-safe combinations across Stainless Steel, Granite &amp; Compact Laminate — Granite restricted to the stationary Lower Worktop (moving Upper Worktop &amp; Cabinet Fronts limited to lightweight Steel &amp; Compact Laminate).</p>
+      </div>
+      <div class="nav-links">
+        <a class="nav-btn" href="index.html">← 2D / 3D Planner</a>
+        <a class="nav-btn" href="metrics.html">Metrics Comparison</a>
+        <a class="nav-btn" href="steel-lookbook.html">Steel Lookbook (300)</a>
+        <a class="nav-btn" href="island-lookbook.html">Island Moodboard</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ── INTERACTIVE 3-COMPONENT LIVE STUDIO ── -->
+    <section class="studio" aria-label="Interactive 3-component preview studio">
+      <div>
+        <div class="stage-wrap" id="studio-stage" title="Click to open full-screen lightbox">
+          <div class="layer-stack">
+            <img id="stage-cabinet" class="layer-cabinet" alt="Cabinet fronts layer" />
+            <img id="stage-lower" class="layer-lower" alt="Lower worktop layer" />
+            <img id="stage-upper" class="layer-upper" alt="Upper worktop and waterfall layer" />
+          </div>
+          <span class="stage-zoom-hint">Click to enlarge</span>
+        </div>
+
+        <div class="stage-caption">
+          <div>
+            <div class="stage-title" id="stage-title"></div>
+            <div class="stage-pills" id="stage-pills"></div>
+          </div>
+          <div class="stage-actions">
+            <button class="btn" id="btn-swap-tops" type="button" title="Swap upper and lower worktops">⇄ Swap Top &amp; Under</button>
+            <button class="btn" id="btn-match-base" type="button" title="Match lower worktop to cabinet fronts">Match Under to Cabinets</button>
+            <button class="btn" id="btn-random" type="button">Random Mix</button>
+            <button class="btn heart" id="btn-studio-heart" type="button">♡ Shortlist</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="studio-controls">
+        <div class="picker-group">
+          <div class="picker-head">
+            <span class="picker-label">Upper Worktop (Moving — Lightweight Only)</span>
+            <span class="picker-current" id="cur-upper-name"></span>
+          </div>
+          <div class="swatch-grid" id="picker-upper"></div>
+        </div>
+
+        <div class="picker-group">
+          <div class="picker-head">
+            <span class="picker-label">Lower Worktop (Stationary — All Materials)</span>
+            <span class="picker-current" id="cur-lower-name"></span>
+          </div>
+          <div class="swatch-grid" id="picker-lower"></div>
+        </div>
+
+        <div class="picker-group">
+          <div class="picker-head">
+            <span class="picker-label">Cabinet Fronts (Doors — Lightweight Only)</span>
+            <span class="picker-current" id="cur-cabinet-name"></span>
+          </div>
+          <div class="swatch-grid" id="picker-cabinet"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── FILTERABLE 3-COMPONENT MATRIX ── -->
+    <section class="matrix-section" aria-label="Filterable combinations matrix">
+      <div class="matrix-toolbar">
+        <div class="toolbar-top">
+          <div class="dropdowns-row">
+            <!-- Multiselect 1: Upper Worktop -->
+            <div class="ms-wrap" id="ms-upper">
+              <span class="ms-field-label">Upper Worktop (Moving)</span>
+              <button type="button" class="ms-trigger" aria-expanded="false">
+                <span class="ms-summary">All 6 finishes</span>
+                <span class="ms-count-badge">6/6</span>
+                <span class="ms-caret">▼</span>
+              </button>
+              <div class="ms-panel"></div>
+            </div>
+
+            <!-- Multiselect 2: Lower Worktop -->
+            <div class="ms-wrap" id="ms-lower">
+              <span class="ms-field-label">Lower Worktop (Stationary)</span>
+              <button type="button" class="ms-trigger" aria-expanded="false">
+                <span class="ms-summary">All 9 finishes</span>
+                <span class="ms-count-badge">9/9</span>
+                <span class="ms-caret">▼</span>
+              </button>
+              <div class="ms-panel"></div>
+            </div>
+
+            <!-- Multiselect 3: Cabinet Fronts -->
+            <div class="ms-wrap" id="ms-cabinet">
+              <span class="ms-field-label">Cabinet Fronts (Doors)</span>
+              <button type="button" class="ms-trigger" aria-expanded="false">
+                <span class="ms-summary">All 6 finishes</span>
+                <span class="ms-count-badge">6/6</span>
+                <span class="ms-caret">▼</span>
+              </button>
+              <div class="ms-panel"></div>
+            </div>
+          </div>
+
+          <button type="button" class="btn" id="btn-reset-filters">Reset Filters</button>
+        </div>
+
+        <div class="toolbar-bottom">
+          <div class="quick-pills" id="rule-pills">
+            <button type="button" class="pill active" data-rule="all">All Matching</button>
+            <button type="button" class="pill" data-rule="two-tone-tops">Contrasting Worktops</button>
+            <button type="button" class="pill" data-rule="three-way">3-Way Contrast</button>
+            <button type="button" class="pill" data-rule="under-matches-cab">Lower Matches Cabinets</button>
+            <button type="button" class="pill" data-rule="top-matches-cab">Upper Matches Cabinets</button>
+            <button type="button" class="pill heart-pill" data-rule="shortlist" id="pill-shortlist">♥ Shortlist (0)</button>
+          </div>
+
+          <div class="toolbar-right">
+            <span class="result-count" id="result-count"></span>
+            <select id="sort-select" class="sort-select" aria-label="Sort combinations">
+              <option value="variety">Sort: Curated Variety</option>
+              <option value="upper">Sort: By Upper Worktop</option>
+              <option value="lower">Sort: By Lower Worktop</option>
+              <option value="cabinet">Sort: By Cabinet Fronts</option>
+            </select>
+            <div class="density-group" role="group" aria-label="Grid columns">
+              <button type="button" class="density-btn" data-cols="2">2 col</button>
+              <button type="button" class="density-btn active" data-cols="3">3 col</button>
+              <button type="button" class="density-btn" data-cols="4">4 col</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="matrix-grid cols-3" id="matrix-grid"></div>
+      <div class="pager" id="matrix-pager"></div>
+    </section>
+  </main>
+
+  <!-- ── FULL-SCREEN 3-LAYER LIGHTBOX ── -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Combination preview">
+    <div class="lb-box">
+      <div class="lb-media">
+        <div class="layer-stack">
+          <img id="lb-cabinet" class="layer-cabinet" alt="Cabinet fronts" />
+          <img id="lb-lower" class="layer-lower" alt="Lower worktop" />
+          <img id="lb-upper" class="layer-upper" alt="Upper worktop" />
+        </div>
+        <button type="button" class="lb-nav lb-prev" id="lb-prev" aria-label="Previous combination">‹</button>
+        <button type="button" class="lb-nav lb-next" id="lb-next" aria-label="Next combination">›</button>
+        <button type="button" class="lb-close" id="lb-close" aria-label="Close">✕</button>
+      </div>
+      <div class="lb-bar">
+        <div>
+          <div class="lb-title" id="lb-title"></div>
+          <div class="stage-pills" id="lb-pills"></div>
+        </div>
+        <div class="lb-actions">
+          <button type="button" class="btn" id="lb-load-studio">Load in Studio</button>
+          <button type="button" class="btn heart" id="lb-heart">♡ Shortlist</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FAMILIES = [
+      { id: 'steel',    label: 'Stainless Steel',   short: 'Steel' },
+      { id: 'granite',  label: 'Granite',           short: 'Granite' },
+      { id: 'laminate', label: 'Compact Laminate',  short: 'Laminate' }
+    ];
+
+    const MATERIALS = [
+      { id: 'brushed-steel',     name: 'Brushed Steel',          shortName: 'Brushed Steel',    family: 'steel' },
+      { id: 'orbital-steel',     name: 'Orbital Matte Steel',    shortName: 'Orbital Steel',    family: 'steel' },
+      { id: 'linen-steel',       name: 'Linen Steel',            shortName: 'Linen Steel',      family: 'steel' },
+      { id: 'kashmir-granite',   name: 'Kashmir White Granite',  shortName: 'Kashmir Granite',  family: 'granite' },
+      { id: 'river-granite',     name: 'River White Granite',    shortName: 'River Granite',    family: 'granite' },
+      { id: 'sand-granite',      name: 'Warm Sand Granite',      shortName: 'Warm Sand Granite',family: 'granite' },
+      { id: 'chalk-laminate',    name: 'Warm Chalk Laminate',    shortName: 'Warm Chalk',       family: 'laminate' },
+      { id: 'sage-laminate',     name: 'Pale Sage Laminate',     shortName: 'Pale Sage',        family: 'laminate' },
+      { id: 'concrete-laminate', name: 'Light Concrete Laminate',shortName: 'Light Concrete',   family: 'laminate' }
+    ];
+
+    const MAT_BY_ID = Object.fromEntries(MATERIALS.map(m => [m.id, m]));
+    const ALL_IDS = MATERIALS.map(m => m.id);
+    // Weight-safe material lists per component:
+    // - Upper Worktop (moving slider): Stainless Steel (honeycomb) & Compact Laminate only (~42-55 kg with recessed T-leg)
+    // - Lower Worktop (stationary base): All 9 finishes including Granite
+    // - Cabinet Fronts (hinged/push-open doors): Stainless Steel clad & Compact Laminate only
+    const ALLOWED_FAMILIES = {
+      upper:   ['steel', 'laminate'],
+      lower:   ['steel', 'granite', 'laminate'],
+      cabinet: ['steel', 'laminate']
+    };
+    const COMP_MATERIALS = {
+      upper:   MATERIALS.filter(m => ALLOWED_FAMILIES.upper.includes(m.family)),
+      lower:   MATERIALS.filter(m => ALLOWED_FAMILIES.lower.includes(m.family)),
+      cabinet: MATERIALS.filter(m => ALLOWED_FAMILIES.cabinet.includes(m.family))
+    };
+    const COMP_IDS = {
+      upper:   COMP_MATERIALS.upper.map(m => m.id),
+      lower:   COMP_MATERIALS.lower.map(m => m.id),
+      cabinet: COMP_MATERIALS.cabinet.map(m => m.id)
+    };
+    const COMP_NOTES = {
+      upper:   'Granite excluded: too heavy (~135–200 kg) for domestic sliding tracks.',
+      lower:   'Stationary slab: all Steel, Granite & Compact Laminate finishes supported.',
+      cabinet: 'Granite excluded: solid stone is too heavy for push-to-open hinges.'
+    };
+    const STORAGE_KEY = 'epochurian_waterfall_3comp_shortlist_v1';
+    const PAGE_SIZE = 36;
+
+    const state = {
+      studio: {
+        upper: 'brushed-steel',
+        lower: 'river-granite',
+        cabinet: 'sage-laminate'
+      },
+      selected: {
+        upper:   new Set(COMP_IDS.upper),
+        lower:   new Set(COMP_IDS.lower),
+        cabinet: new Set(COMP_IDS.cabinet)
+      },
+      rule: 'all',
+      sort: 'variety',
+      cols: 3,
+      visibleCount: PAGE_SIZE,
+      shortlist: new Set(),
+      filteredCombos: [],
+      lightboxIndex: -1,
+      lightboxCombo: null
+    };
+
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        JSON.parse(raw).forEach(k => {
+          const [u, l, c] = String(k).split('|');
+          if (COMP_IDS.upper.includes(u) && COMP_IDS.lower.includes(l) && COMP_IDS.cabinet.includes(c)) {
+            state.shortlist.add(k);
+          }
+        });
+      }
+    } catch (_) {}
+
+    function saveShortlist() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([...state.shortlist]));
+      } catch (_) {}
+    }
+
+    function comboKey(u, l, c) {
+      return `${u}|${l}|${c}`;
+    }
+
+    function layerPaths(u, l, c) {
+      return {
+        cabinet: `waterfall-combos/layers/cabinet_${c}.jpg`,
+        lower:   `waterfall-combos/layers/lower_${l}.png`,
+        upper:   `waterfall-combos/layers/upper_${u}.png`
+      };
+    }
+
+    function swatchPath(component, id) {
+      return `waterfall-combos/assets/${component}_${id}.jpg?v=2`;
+    }
+
+    function formatComboTitle(u, l, c) {
+      const mu = MAT_BY_ID[u];
+      const ml = MAT_BY_ID[l];
+      const mc = MAT_BY_ID[c];
+      return `${mu.shortName} top, ${ml.shortName} under, ${mc.shortName} cabinet fronts`;
+    }
+
+    function describeContrastTag(u, l, c) {
+      if (u === l && l === c) return 'Monolithic all-same';
+      if (u === l && l !== c) return 'Matching worktops';
+      if (l === c && u !== l) return 'Contrasting waterfall top';
+      if (u === c && l !== u) return 'Contrasting lower top';
+      return '3-way material mix';
+    }
+
+    function renderPillsHtml(u, l, c) {
+      const mu = MAT_BY_ID[u], ml = MAT_BY_ID[l], mc = MAT_BY_ID[c];
+      return `
+        <span class="comp-pill"><span class="fam-dot ${mu.family}"></span><span class="role">Top:</span> ${mu.name}</span>
+        <span class="comp-pill"><span class="fam-dot ${ml.family}"></span><span class="role">Under:</span> ${ml.name}</span>
+        <span class="comp-pill"><span class="fam-dot ${mc.family}"></span><span class="role">Cabinets:</span> ${mc.name}</span>
+      `;
+    }
+
+    // ── STUDIO RENDERING ──
+    function buildStudioPickers() {
+      ['upper', 'lower', 'cabinet'].forEach(comp => {
+        const container = document.getElementById(`picker-${comp}`);
+        container.innerHTML = COMP_MATERIALS[comp].map(m => `
+          <button type="button" class="swatch-btn" data-comp="${comp}" data-id="${m.id}" title="${m.name}">
+            <img src="${swatchPath(comp, m.id)}" alt="${m.name}" loading="lazy" />
+            <span class="swatch-name">${m.shortName}</span>
+          </button>
+        `).join('');
+        container.addEventListener('click', e => {
+          const btn = e.target.closest('.swatch-btn');
+          if (!btn) return;
+          state.studio[comp] = btn.dataset.id;
+          updateStudio();
+          highlightStudioCard();
+        });
+      });
+    }
+
+    function updateStudio() {
+      const { upper, lower, cabinet } = state.studio;
+      const paths = layerPaths(upper, lower, cabinet);
+      document.getElementById('stage-cabinet').src = paths.cabinet;
+      document.getElementById('stage-lower').src = paths.lower;
+      document.getElementById('stage-upper').src = paths.upper;
+
+      document.getElementById('stage-title').textContent = formatComboTitle(upper, lower, cabinet);
+      document.getElementById('stage-pills').innerHTML = renderPillsHtml(upper, lower, cabinet);
+
+      document.getElementById('cur-upper-name').textContent = MAT_BY_ID[upper].name;
+      document.getElementById('cur-lower-name').textContent = MAT_BY_ID[lower].name;
+      document.getElementById('cur-cabinet-name').textContent = MAT_BY_ID[cabinet].name;
+
+      ['upper', 'lower', 'cabinet'].forEach(comp => {
+        document.querySelectorAll(`#picker-${comp} .swatch-btn`).forEach(btn => {
+          btn.classList.toggle('selected', btn.dataset.id === state.studio[comp]);
+        });
+      });
+
+      const swapBtn = document.getElementById('btn-swap-tops');
+      const canSwap = COMP_IDS.upper.includes(lower);
+      swapBtn.disabled = !canSwap;
+      swapBtn.title = canSwap
+        ? 'Swap upper and lower worktops'
+        : 'Cannot move Granite onto the sliding upper worktop (too heavy for rails)';
+
+      const saved = state.shortlist.has(comboKey(upper, lower, cabinet));
+      const heartBtn = document.getElementById('btn-studio-heart');
+      heartBtn.classList.toggle('active', saved);
+      heartBtn.textContent = saved ? '♥ Shortlisted' : '♡ Shortlist';
+    }
+
+    function highlightStudioCard() {
+      const activeKey = comboKey(state.studio.upper, state.studio.lower, state.studio.cabinet);
+      document.querySelectorAll('.combo-card').forEach(card => {
+        card.classList.toggle('in-studio', card.dataset.key === activeKey);
+      });
+    }
+
+    // ── MULTISELECT DROPDOWNS ──
+    const COMP_TITLES = {
+      upper: 'Upper Worktop',
+      lower: 'Lower Worktop',
+      cabinet: 'Cabinet Fronts'
+    };
+
+    function buildMultiselects() {
+      ['upper', 'lower', 'cabinet'].forEach(comp => {
+        const wrap = document.getElementById(`ms-${comp}`);
+        const trigger = wrap.querySelector('.ms-trigger');
+        const panel = wrap.querySelector('.ms-panel');
+        const allowedFams = FAMILIES.filter(f => ALLOWED_FAMILIES[comp].includes(f.id));
+
+        const familiesHtml = allowedFams.map(fam => {
+          const items = COMP_MATERIALS[comp].filter(m => m.family === fam.id);
+          return `
+            <div class="ms-family" data-family="${fam.id}">
+              <label class="ms-family-row">
+                <input type="checkbox" class="ms-fam-cb" data-family="${fam.id}" checked />
+                <span class="fam-dot ${fam.id}"></span>
+                <span>All ${fam.label}</span>
+              </label>
+              <div class="ms-opt-list">
+                ${items.map(m => `
+                  <label class="ms-opt">
+                    <input type="checkbox" class="ms-item-cb" value="${m.id}" checked />
+                    <img src="${swatchPath(comp, m.id)}" alt="" />
+                    <span>${m.name}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        panel.innerHTML = `
+          <div class="ms-panel-actions">
+            <span class="ms-panel-title">${COMP_TITLES[comp]}</span>
+            <div class="ms-mini-btns">
+              <button type="button" class="ms-mini-btn" data-action="all">All</button>
+              <button type="button" class="ms-mini-btn" data-action="none">Clear</button>
+            </div>
+          </div>
+          ${familiesHtml}
+          <div class="ms-note">${COMP_NOTES[comp]}</div>
+        `;
+
+        trigger.addEventListener('click', e => {
+          e.stopPropagation();
+          const wasOpen = wrap.classList.contains('open');
+          closeAllDropdowns();
+          if (!wasOpen) {
+            wrap.classList.add('open');
+            trigger.setAttribute('aria-expanded', 'true');
+          }
+        });
+
+        panel.addEventListener('click', e => e.stopPropagation());
+
+        panel.querySelector('[data-action="all"]').addEventListener('click', () => {
+          state.selected[comp] = new Set(COMP_IDS[comp]);
+          syncMultiselectUI(comp);
+          onFiltersChanged();
+        });
+
+        panel.querySelector('[data-action="none"]').addEventListener('click', () => {
+          state.selected[comp].clear();
+          syncMultiselectUI(comp);
+          onFiltersChanged();
+        });
+
+        panel.querySelectorAll('.ms-fam-cb').forEach(cb => {
+          cb.addEventListener('change', () => {
+            const famItems = COMP_MATERIALS[comp].filter(m => m.family === cb.dataset.family);
+            famItems.forEach(m => {
+              if (cb.checked) state.selected[comp].add(m.id);
+              else state.selected[comp].delete(m.id);
+            });
+            syncMultiselectUI(comp);
+            onFiltersChanged();
+          });
+        });
+
+        panel.querySelectorAll('.ms-item-cb').forEach(cb => {
+          cb.addEventListener('change', () => {
+            if (cb.checked) state.selected[comp].add(cb.value);
+            else state.selected[comp].delete(cb.value);
+            syncMultiselectUI(comp);
+            onFiltersChanged();
+          });
+        });
+
+        syncMultiselectUI(comp);
+      });
+
+      document.addEventListener('click', closeAllDropdowns);
+    }
+
+    function closeAllDropdowns() {
+      document.querySelectorAll('.ms-wrap.open').forEach(w => {
+        w.classList.remove('open');
+        w.querySelector('.ms-trigger').setAttribute('aria-expanded', 'false');
+      });
+    }
+
+    function syncMultiselectUI(comp) {
+      const wrap = document.getElementById(`ms-${comp}`);
+      const sel = state.selected[comp];
+      const maxN = COMP_IDS[comp].length;
+      const allowedFams = FAMILIES.filter(f => ALLOWED_FAMILIES[comp].includes(f.id));
+      const trigger = wrap.querySelector('.ms-trigger');
+      const summaryEl = wrap.querySelector('.ms-summary');
+      const badgeEl = wrap.querySelector('.ms-count-badge');
+
+      // Update item checkboxes
+      wrap.querySelectorAll('.ms-item-cb').forEach(cb => {
+        cb.checked = sel.has(cb.value);
+      });
+
+      // Update family checkboxes (checked / indeterminate)
+      wrap.querySelectorAll('.ms-fam-cb').forEach(fcb => {
+        const famItems = COMP_MATERIALS[comp].filter(m => m.family === fcb.dataset.family);
+        const count = famItems.filter(m => sel.has(m.id)).length;
+        fcb.checked = count === famItems.length;
+        fcb.indeterminate = count > 0 && count < famItems.length;
+      });
+
+      const n = sel.size;
+      badgeEl.textContent = `${n}/${maxN}`;
+      trigger.classList.toggle('filtered', n < maxN);
+
+      if (n === maxN) {
+        summaryEl.textContent = `All ${maxN} finishes`;
+      } else if (n === 0) {
+        summaryEl.textContent = 'None selected';
+      } else if (n === 1) {
+        const only = MAT_BY_ID[[...sel][0]];
+        summaryEl.textContent = only.name;
+      } else {
+        const activeFams = allowedFams.filter(f => {
+          const items = COMP_MATERIALS[comp].filter(m => m.family === f.id);
+          return items.every(m => sel.has(m.id));
+        });
+        const activeFamCount = activeFams.length * 3;
+        if (activeFams.length > 0 && activeFamCount === n) {
+          summaryEl.textContent = activeFams.map(f => f.label).join(' + ');
+        } else if (n === 2) {
+          summaryEl.textContent = [...sel].map(id => MAT_BY_ID[id].shortName).join(', ');
+        } else {
+          summaryEl.textContent = `${n} finishes selected`;
+        }
+      }
+    }
+
+    // ── COMPUTE & SORT ALL MATCHING COMBINATIONS ──
+    function buildAllCombos() {
+      const all = [];
+      const uList = COMP_IDS.upper.filter(id => state.selected.upper.has(id));
+      const lList = COMP_IDS.lower.filter(id => state.selected.lower.has(id));
+      const cList = COMP_IDS.cabinet.filter(id => state.selected.cabinet.has(id));
+
+      for (let ui = 0; ui < uList.length; ui++) {
+        const u = uList[ui];
+        for (let li = 0; li < lList.length; li++) {
+          const l = lList[li];
+          for (let ci = 0; ci < cList.length; ci++) {
+            const c = cList[ci];
+            const key = comboKey(u, l, c);
+            if (state.rule === 'two-tone-tops' && u === l) continue;
+            if (state.rule === 'three-way' && (u === l || l === c || u === c)) continue;
+            if (state.rule === 'under-matches-cab' && !(l === c && u !== l)) continue;
+            if (state.rule === 'top-matches-cab' && !(u === c && l !== u)) continue;
+            if (state.rule === 'shortlist' && !state.shortlist.has(key)) continue;
+
+            // Curated variety score so default view surfaces rich cross-family mixes first
+            const fu = MAT_BY_ID[u].family;
+            const fl = MAT_BY_ID[l].family;
+            const fc = MAT_BY_ID[c].family;
+            const famCount = new Set([fu, fl, fc]).size;
+            // Deterministic hash scatter within same tier so materials interleave visually
+            const idxU = ALL_IDS.indexOf(u);
+            const idxL = ALL_IDS.indexOf(l);
+            const idxC = ALL_IDS.indexOf(c);
+            const scatter = ((idxU * 73 + idxL * 151 + idxC * 283) % 729);
+            const varietyRank = (famCount === 3 ? 0 : famCount === 2 ? 1000 : 2000)
+              + (u === l ? 400 : 0)
+              + scatter;
+
+            all.push({ u, l, c, key, varietyRank, idxU, idxL, idxC });
+          }
+        }
+      }
+
+      if (state.sort === 'variety') {
+        all.sort((a, b) => a.varietyRank - b.varietyRank);
+      } else if (state.sort === 'upper') {
+        all.sort((a, b) => (a.idxU - b.idxU) || (a.idxL - b.idxL) || (a.idxC - b.idxC));
+      } else if (state.sort === 'lower') {
+        all.sort((a, b) => (a.idxL - b.idxL) || (a.idxU - b.idxU) || (a.idxC - b.idxC));
+      } else if (state.sort === 'cabinet') {
+        all.sort((a, b) => (a.idxC - b.idxC) || (a.idxU - b.idxU) || (a.idxL - b.idxL));
+      }
+
+      return all;
+    }
+
+    function updateShortlistBadge() {
+      const n = state.shortlist.size;
+      document.getElementById('pill-shortlist').textContent = `♥ Shortlist (${n})`;
+    }
+
+    function onFiltersChanged() {
+      state.visibleCount = PAGE_SIZE;
+      renderMatrix();
+    }
+
+    function renderMatrix() {
+      updateShortlistBadge();
+      const combos = buildAllCombos();
+      state.filteredCombos = combos;
+
+      const total = combos.length;
+      const shown = Math.min(total, state.visibleCount);
+      const grid = document.getElementById('matrix-grid');
+      const pager = document.getElementById('matrix-pager');
+      const countEl = document.getElementById('result-count');
+
+      if (total === 0) {
+        countEl.innerHTML = `<strong>0</strong> matching combinations`;
+        grid.innerHTML = '';
+        pager.innerHTML = `
+          <div class="empty-state" style="width:100%">
+            <h3>No combinations match your current filters</h3>
+            <p>Select at least one finish in each of Upper Worktop, Lower Worktop, and Cabinet Fronts (or clear the active rule filter).</p>
+            <button type="button" class="btn active" id="empty-reset-btn">Reset All Filters</button>
+          </div>
+        `;
+        document.getElementById('empty-reset-btn').addEventListener('click', resetFilters);
+        return;
+      }
+
+      countEl.innerHTML = shown < total
+        ? `Showing <strong>${shown}</strong> of <strong>${total}</strong> matching combos`
+        : `Showing all <strong>${total}</strong> matching combo${total === 1 ? '' : 's'}`;
+
+      const activeStudioKey = comboKey(state.studio.upper, state.studio.lower, state.studio.cabinet);
+      const slice = combos.slice(0, shown);
+
+      grid.innerHTML = slice.map((item, idx) => {
+        const { u, l, c, key } = item;
+        const paths = layerPaths(u, l, c);
+        const mu = MAT_BY_ID[u], ml = MAT_BY_ID[l], mc = MAT_BY_ID[c];
+        const saved = state.shortlist.has(key);
+        const inStudio = key === activeStudioKey;
+        return `
+          <article class="combo-card ${inStudio ? 'in-studio' : ''}" data-key="${key}" data-idx="${idx}">
+            <div class="card-visual" data-open-lb="${idx}">
+              <div class="layer-stack">
+                <img class="layer-cabinet" src="${paths.cabinet}" alt="${mc.name} cabinet fronts" loading="lazy" />
+                <img class="layer-lower" src="${paths.lower}" alt="${ml.name} lower worktop" loading="lazy" />
+                <img class="layer-upper" src="${paths.upper}" alt="${mu.name} upper worktop" loading="lazy" />
+              </div>
+              <button type="button" class="card-heart ${saved ? 'saved' : ''}" data-heart="${key}" title="${saved ? 'Remove from shortlist' : 'Add to shortlist'}">${saved ? '♥' : '♡'}</button>
+            </div>
+            <div class="card-body">
+              <div class="card-title">${formatComboTitle(u, l, c)}</div>
+              <div class="card-specs">
+                <div class="spec-line"><span class="fam-dot ${mu.family}"></span><span class="spec-role">Top</span><span class="spec-val">${mu.name}</span></div>
+                <div class="spec-line"><span class="fam-dot ${ml.family}"></span><span class="spec-role">Under</span><span class="spec-val">${ml.name}</span></div>
+                <div class="spec-line"><span class="fam-dot ${mc.family}"></span><span class="spec-role">Cabinets</span><span class="spec-val">${mc.name}</span></div>
+              </div>
+              <div class="card-foot">
+                <span class="card-tag">${describeContrastTag(u, l, c)}</span>
+                <button type="button" class="card-studio-btn" data-load-studio="${key}">Preview</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      if (shown < total) {
+        const remaining = total - shown;
+        const nextBatch = Math.min(PAGE_SIZE, remaining);
+        pager.innerHTML = `
+          <button type="button" class="btn active" id="btn-load-more">Load ${nextBatch} More (${remaining} left)</button>
+          <button type="button" class="btn" id="btn-show-all">Show All ${total}</button>
+        `;
+        document.getElementById('btn-load-more').addEventListener('click', () => {
+          state.visibleCount += PAGE_SIZE;
+          renderMatrix();
+        });
+        document.getElementById('btn-show-all').addEventListener('click', () => {
+          state.visibleCount = total;
+          renderMatrix();
+        });
+      } else {
+        pager.innerHTML = '';
+      }
+    }
+
+    function toggleShortlist(key) {
+      if (state.shortlist.has(key)) state.shortlist.delete(key);
+      else state.shortlist.add(key);
+      saveShortlist();
+      updateStudio();
+      updateShortlistBadge();
+      if (state.rule === 'shortlist') {
+        renderMatrix();
+      } else {
+        const cardBtn = document.querySelector(`.card-heart[data-heart="${CSS.escape(key)}"]`);
+        if (cardBtn) {
+          const saved = state.shortlist.has(key);
+          cardBtn.classList.toggle('saved', saved);
+          cardBtn.textContent = saved ? '♥' : '♡';
+        }
+      }
+      if (state.lightboxCombo && state.lightboxCombo.key === key) {
+        syncLightboxHeart();
+      }
+    }
+
+    function resetFilters() {
+      ['upper', 'lower', 'cabinet'].forEach(comp => {
+        state.selected[comp] = new Set(COMP_IDS[comp]);
+        syncMultiselectUI(comp);
+      });
+      state.rule = 'all';
+      document.querySelectorAll('#rule-pills .pill').forEach(p => {
+        p.classList.toggle('active', p.dataset.rule === 'all');
+      });
+      onFiltersChanged();
+    }
+
+    // ── LIGHTBOX ──
+    function openLightboxAt(idx) {
+      if (idx < 0 || idx >= state.filteredCombos.length) return;
+      state.lightboxIndex = idx;
+      showLightboxCombo(state.filteredCombos[idx]);
+    }
+
+    function openLightboxForStudio() {
+      const { upper, lower, cabinet } = state.studio;
+      const key = comboKey(upper, lower, cabinet);
+      const foundIdx = state.filteredCombos.findIndex(c => c.key === key);
+      state.lightboxIndex = foundIdx;
+      showLightboxCombo({ u: upper, l: lower, c: cabinet, key });
+    }
+
+    function showLightboxCombo(item) {
+      state.lightboxCombo = item;
+      const paths = layerPaths(item.u, item.l, item.c);
+      document.getElementById('lb-cabinet').src = paths.cabinet;
+      document.getElementById('lb-lower').src = paths.lower;
+      document.getElementById('lb-upper').src = paths.upper;
+      document.getElementById('lb-title').textContent = formatComboTitle(item.u, item.l, item.c);
+      document.getElementById('lb-pills').innerHTML = renderPillsHtml(item.u, item.l, item.c);
+      syncLightboxHeart();
+
+      const hasNav = state.filteredCombos.length > 1 && state.lightboxIndex >= 0;
+      document.getElementById('lb-prev').style.display = hasNav ? 'flex' : 'none';
+      document.getElementById('lb-next').style.display = hasNav ? 'flex' : 'none';
+
+      document.getElementById('lightbox').classList.add('open');
+    }
+
+    function syncLightboxHeart() {
+      if (!state.lightboxCombo) return;
+      const saved = state.shortlist.has(state.lightboxCombo.key);
+      const btn = document.getElementById('lb-heart');
+      btn.classList.toggle('active', saved);
+      btn.textContent = saved ? '♥ Shortlisted' : '♡ Shortlist';
+    }
+
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.remove('open');
+    }
+
+    // ── WIRE UP EVENTS ──
+    document.getElementById('studio-stage').addEventListener('click', openLightboxForStudio);
+
+    document.getElementById('btn-swap-tops').addEventListener('click', () => {
+      if (!COMP_IDS.upper.includes(state.studio.lower)) return;
+      const tmp = state.studio.upper;
+      state.studio.upper = state.studio.lower;
+      state.studio.lower = tmp;
+      updateStudio();
+      highlightStudioCard();
+    });
+
+    document.getElementById('btn-match-base').addEventListener('click', () => {
+      state.studio.lower = state.studio.cabinet;
+      updateStudio();
+      highlightStudioCard();
+    });
+
+    document.getElementById('btn-random').addEventListener('click', () => {
+      const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+      const u = pick(COMP_IDS.upper);
+      let l = pick(COMP_IDS.lower);
+      if (l === u) l = COMP_IDS.lower[(COMP_IDS.lower.indexOf(u) + 3) % COMP_IDS.lower.length];
+      const c = pick(COMP_IDS.cabinet);
+      state.studio = { upper: u, lower: l, cabinet: c };
+      updateStudio();
+      highlightStudioCard();
+    });
+
+    document.getElementById('btn-studio-heart').addEventListener('click', () => {
+      toggleShortlist(comboKey(state.studio.upper, state.studio.lower, state.studio.cabinet));
+    });
+
+    document.getElementById('btn-reset-filters').addEventListener('click', resetFilters);
+
+    document.getElementById('rule-pills').addEventListener('click', e => {
+      const pill = e.target.closest('.pill');
+      if (!pill) return;
+      state.rule = pill.dataset.rule;
+      document.querySelectorAll('#rule-pills .pill').forEach(p => p.classList.toggle('active', p === pill));
+      onFiltersChanged();
+    });
+
+    document.getElementById('sort-select').addEventListener('change', e => {
+      state.sort = e.target.value;
+      onFiltersChanged();
+    });
+
+    document.querySelectorAll('.density-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.cols = Number(btn.dataset.cols);
+        document.querySelectorAll('.density-btn').forEach(b => b.classList.toggle('active', b === btn));
+        const grid = document.getElementById('matrix-grid');
+        grid.className = `matrix-grid cols-${state.cols}`;
+      });
+    });
+
+    document.getElementById('matrix-grid').addEventListener('click', e => {
+      const heart = e.target.closest('[data-heart]');
+      if (heart) {
+        e.stopPropagation();
+        toggleShortlist(heart.dataset.heart);
+        return;
+      }
+      const loadBtn = e.target.closest('[data-load-studio]');
+      if (loadBtn) {
+        const [u, l, c] = loadBtn.dataset.loadStudio.split('|');
+        state.studio = { upper: u, lower: l, cabinet: c };
+        updateStudio();
+        highlightStudioCard();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      const visual = e.target.closest('[data-open-lb]');
+      if (visual) {
+        openLightboxAt(Number(visual.dataset.openLb));
+      }
+    });
+
+    document.getElementById('lb-close').addEventListener('click', closeLightbox);
+    document.getElementById('lightbox').addEventListener('click', e => {
+      if (e.target.id === 'lightbox') closeLightbox();
+    });
+    document.getElementById('lb-prev').addEventListener('click', () => {
+      if (state.lightboxIndex < 0) return;
+      const prev = (state.lightboxIndex - 1 + state.filteredCombos.length) % state.filteredCombos.length;
+      openLightboxAt(prev);
+    });
+    document.getElementById('lb-next').addEventListener('click', () => {
+      if (state.lightboxIndex < 0) return;
+      const next = (state.lightboxIndex + 1) % state.filteredCombos.length;
+      openLightboxAt(next);
+    });
+    document.getElementById('lb-heart').addEventListener('click', () => {
+      if (state.lightboxCombo) toggleShortlist(state.lightboxCombo.key);
+    });
+    document.getElementById('lb-load-studio').addEventListener('click', () => {
+      if (!state.lightboxCombo) return;
+      state.studio = {
+        upper: state.lightboxCombo.u,
+        lower: state.lightboxCombo.l,
+        cabinet: state.lightboxCombo.c
+      };
+      updateStudio();
+      highlightStudioCard();
+      closeLightbox();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeLightbox();
+        closeAllDropdowns();
+      } else if (document.getElementById('lightbox').classList.contains('open')) {
+        if (e.key === 'ArrowLeft') document.getElementById('lb-prev').click();
+        if (e.key === 'ArrowRight') document.getElementById('lb-next').click();
+      }
+    });
+
+    // ── INIT ──
+    buildStudioPickers();
+    buildMultiselects();
+    updateStudio();
+    renderMatrix();
+  </script>
+</body>
+</html>

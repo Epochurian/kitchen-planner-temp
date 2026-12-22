@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "./vendor/OrbitControls.js";
+import { resolveKineticItem } from "./kinetic.js?v=17";
 
 function makeFloorTexture(pal = {}, fallbackHex = "#36383b", fallbackGrout = "#242629") {
   const style = pal.floorStyle || "tile";
@@ -645,7 +646,16 @@ export class Planner3D {
       cornerOpen: false,
       showGrid: false,
       sunOn: true,
-      lightMode: "bright", // "bright" | "dim" | "off"
+      lightMode: "chef", // "chef" | "everyday" | "cosy" | "off"
+      spotsOn: true,
+      spotsIntensity: 1.0,
+      spotsWarm: false,
+      pendantsOn: true,
+      pendantsIntensity: 0.65,
+      pendantDrop: "low", // "low" (dining) | "high" (recoiled up for prep)
+      panelOn: true,
+      panelMode: "bright", // "bright" (4000K) | "warm" (2200K) | "off"
+      coveOn: false,
     };
 
     this.wallGroups = [];
@@ -653,8 +663,14 @@ export class Planner3D {
     this.roomCenter = new THREE.Vector3(2.7, 1.0, 2.0);
     this.selectionBox = null;
     this.ceilingSpots = [];
+    this.extensionT = 0;
     this.ledPanelMeshes = [];
     this.ledPanelLights = [];
+    this.pendantRefs = [];
+    this.taskStripMeshes = [];
+    this.taskStripLights = [];
+    this.coveMeshes = [];
+    this.coveLights = [];
 
     this._initScene();
     this._initEvents();
@@ -679,6 +695,10 @@ export class Planner3D {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.container.appendChild(this.renderer.domElement);
+
+    // Procedural architectural room reflection maps (PMREMGenerator) so brushed stainless steel
+    // reflects soft daylight & room surfaces evenly even in shadowed perimeter zones!
+    this._initEnvironmentMaps();
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -754,6 +774,81 @@ export class Planner3D {
     this.resizeObs.observe(this.container);
   }
 
+  _initEnvironmentMaps() {
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    pmrem.compileEquirectangularShader();
+
+    const bake = ({ room, ceiling, window: winCol, fill, floor }) => {
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(room);
+      const disposables = [];
+      const addPanel = (w, h, d, x, y, z, col) => {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const mat = new THREE.MeshBasicMaterial({ color: col });
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(x, y, z);
+        envScene.add(m);
+        disposables.push(geo, mat);
+      };
+      // Enclosure walls (soft architectural gradient around the room)
+      const boxGeo = new THREE.BoxGeometry(12, 7, 12);
+      const boxMat = new THREE.MeshBasicMaterial({ color: room, side: THREE.BackSide });
+      envScene.add(new THREE.Mesh(boxGeo, boxMat));
+      disposables.push(boxGeo, boxMat);
+      // Warm floor bounce (-Y)
+      addPanel(11.6, 0.1, 11.6, 0, -3.4, 0, floor);
+      // Bright ceiling bounce & twin overhead softboxes (+Y)
+      addPanel(11.6, 0.1, 11.6, 0, 3.4, 0, ceiling);
+      addPanel(4.2, 0.12, 2.2, -1.8, 3.25, 0, winCol);
+      addPanel(4.2, 0.12, 2.2, 2.2, 3.25, 0, winCol);
+      // Large East garden daylight slider softbox (+X)
+      addPanel(0.12, 4.4, 7.6, 5.8, 0.3, 0, winCol);
+      // Subtle South & West wall bounce fill so perimeter worktops stay evenly luminous
+      addPanel(8.5, 3.2, 0.12, 0, 0.8, 5.8, fill);
+      addPanel(0.12, 3.2, 8.5, -5.8, 0.8, 0, fill);
+      addPanel(8.5, 3.2, 0.12, 0, 0.8, -5.8, fill);
+
+      const rt = pmrem.fromScene(envScene, 0.04);
+      for (const d of disposables) d.dispose();
+      return rt.texture;
+    };
+
+    this.envMaps = {
+      day: bake({
+        room: "#737b84",
+        ceiling: "#c6ced6",
+        window: "#f2f7fc",
+        fill: "#8b949e",
+        floor: "#6b5f53",
+      }),
+      dim: bake({
+        room: "#383028",
+        ceiling: "#695642",
+        window: "#ffcf94",
+        fill: "#524438",
+        floor: "#362d25",
+      }),
+      night: bake({
+        room: "#161a20",
+        ceiling: "#222831",
+        window: "#2d3644",
+        fill: "#1c212a",
+        floor: "#14171c",
+      }),
+    };
+    pmrem.dispose();
+    // Do NOT set scene.environment globally — applying IBL to walls/floors/cabinets washes out room colours!
+    // Instead, attach activeEnvMap strictly to reflective metallic & mirror materials.
+    this.activeEnvMap = this.envMaps.day;
+    this.reflectiveMaterials = [];
+  }
+
+  _trackReflective(mat) {
+    if (this.activeEnvMap) mat.envMap = this.activeEnvMap;
+    this.reflectiveMaterials.push(mat);
+    return mat;
+  }
+
   _buildCeilingDownlights() {
     // 12 recessed architectural ceiling downlights (visible when orbiting below parallel!)
     const rimMat = new THREE.MeshStandardMaterial({ color: "#cbd5e1", metalness: 0.7, roughness: 0.3 });
@@ -766,9 +861,9 @@ export class Planner3D {
           color: "#fffbeb", emissive: "#fff3c4", emissiveIntensity: 1.5, roughness: 0.2,
         });
         const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.015, 16), rimMat);
-        rim.position.set(x, 2.77, z);
+        rim.position.set(x, 2.72, z);
         const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.018, 16), bulbMat);
-        bulb.position.set(x, 2.765, z);
+        bulb.position.set(x, 2.715, z);
         this.ceilingGroup.add(rim, bulb);
         this.ceilingSpots.push(bulbMat);
       }
@@ -777,39 +872,155 @@ export class Planner3D {
 
   _applyLighting() {
     const sun = this.options.sunOn;
-    const mode = this.options.lightMode; // "bright" | "dim" | "off"
+    const spotsOn = !!this.options.spotsOn;
+    const spotsInt = spotsOn ? (this.options.spotsIntensity ?? 1.0) : 0.0;
+    const spotsWarm = !!this.options.spotsWarm;
+    const pendantsOn = !!this.options.pendantsOn;
+    const pendInt = pendantsOn ? (this.options.pendantsIntensity ?? 0.85) : 0.0;
+    const panelOn = !!this.options.panelOn && this.options.panelMode !== "off";
+    const panelWarm = this.options.panelMode === "warm";
+    const coveOn = !!this.options.coveOn;
 
-    this.scene.background = new THREE.Color(sun ? "#1b2430" : "#0b0e14");
-    this.sunLight.intensity = sun ? 1.40 : 0.0;
-    this.daylightBounce.intensity = sun ? 0.85 : (mode === "bright" ? 0.35 : (mode === "dim" ? 0.12 : 0.0));
-    this.gardenFill.intensity = sun ? 1.15 : 0.0;
-    this.hemiLight.groundColor.set(sun ? "#d6ccc0" : (mode === "off" ? "#1e2228" : "#7c7064"));
-    this.hemiLight.intensity = sun ? 0.95 : (mode === "off" ? 0.12 : 0.32);
+    const anyWarmMood = !spotsOn && (pendantsOn || coveOn || (panelOn && panelWarm));
+    const anyArtificial = spotsOn || pendantsOn || panelOn || coveOn;
 
-    const ptIntensity = mode === "bright" ? 1.15 : (mode === "dim" ? 0.28 : 0.0);
-    const ptColor = mode === "dim" ? "#ffbe73" : "#fff6e8";
-    for (const pl of this.roomLights) {
-      pl.intensity = ptIntensity;
-      pl.color.set(ptColor);
+    this.scene.background = new THREE.Color(sun ? "#1b2430" : (anyWarmMood ? "#0e0c0b" : "#0a0d13"));
+    if (this.envMaps) {
+      this.activeEnvMap = (sun || (spotsOn && spotsInt >= 0.7))
+        ? this.envMaps.day
+        : (anyArtificial ? this.envMaps.dim : this.envMaps.night);
+      for (const m of this.reflectiveMaterials) {
+        m.envMap = this.activeEnvMap;
+        m.needsUpdate = true;
+      }
     }
 
-    const spotEmissive = mode === "bright" ? 2.2 : (mode === "dim" ? 0.55 : 0.0);
-    const spotCol = mode === "dim" ? "#ffb35c" : "#fff7db";
+    // Daylight sun & bounce
+    this.sunLight.intensity = sun ? 1.40 : 0.0;
+    this.gardenFill.intensity = sun ? 1.15 : 0.0;
+    this.daylightBounce.intensity = sun ? 0.85 : (spotsOn ? 0.35 * spotsInt : (anyWarmMood ? 0.14 : 0.0));
+    this.hemiLight.groundColor.set(sun ? "#d6ccc0" : (anyWarmMood ? "#6a4c32" : (anyArtificial ? "#6c645a" : "#1a1e24")));
+    this.hemiLight.intensity = sun ? 0.95 : (spotsOn ? 0.34 * spotsInt : (anyWarmMood ? 0.22 : 0.10));
+
+    // Circuit 1: Ceiling 4000K/3000K Recessed Downlights + Under-Cabinet / Canopy Task Strips
+    const spotCol = spotsWarm ? "#ffebd2" : "#f4f8ff";
+    const ptIntensity = spotsOn ? 1.15 * spotsInt : 0.0;
+    for (const pl of this.roomLights) {
+      pl.intensity = ptIntensity;
+      pl.color.set(spotCol);
+    }
+    const spotEmissive = spotsOn ? 2.2 * spotsInt : 0.0;
     for (const m of this.ceilingSpots) {
       m.emissive.set(spotCol);
       m.emissiveIntensity = spotEmissive;
     }
+    for (const tm of this.taskStripMeshes) {
+      tm.emissive.set(spotCol);
+      tm.emissiveIntensity = spotsOn ? 2.0 * spotsInt : 0.0;
+    }
+    for (const tl of this.taskStripLights) {
+      tl.color.set(spotCol);
+      tl.intensity = spotsOn ? 0.95 * spotsInt : 0.0;
+    }
 
-    const panelEmissive = mode === "bright" ? 1.65 : (mode === "dim" ? 0.42 : 0.0);
-    const panelCol = mode === "dim" ? "#ffc882" : "#fffdf5";
+    // Circuit 2: Trio of Smoked-Glass Rise-and-Fall Recoil Pendants (2000K-2700K Dim-to-Warm)
+    const pendCol = (!spotsOn || spotsWarm) ? "#ffbb66" : "#ffdba8";
+    const pendRingCol = (!spotsOn || spotsWarm) ? "#ffaa44" : "#ffd28a";
+    this._updatePendantHeights();
+    for (const p of this.pendantRefs) {
+      const isEastRecoiled = p.autoHighWhenClosed && this.extensionT < 0.35 && this.options.pendantDrop === "low";
+      const localOn = pendantsOn && !isEastRecoiled;
+      p.haloMat.emissive.set(pendRingCol);
+      p.haloMat.emissiveIntensity = localOn ? (2.6 * pendInt) : 0.0;
+      p.bulbMat.emissive.set(pendCol);
+      p.bulbMat.emissiveIntensity = localOn ? (2.2 * pendInt) : 0.0;
+      p.light.color.set(pendCol);
+      p.light.intensity = localOn ? (1.65 * pendInt) : 0.0;
+    }
+
+    // Circuit 3: Vertical North Wall LED Panel (4000K Softbox vs 2200K Warm Amber)
+    const panelCol = panelWarm ? "#ffb566" : "#f7fbff";
+    const panelEmissive = !panelOn ? 0.0 : (panelWarm ? 0.65 : 1.75);
+    const panelLightInt = !panelOn ? 0.0 : (panelWarm ? 0.55 : 1.10);
     for (const pm of this.ledPanelMeshes) {
       pm.emissive.set(panelCol);
       pm.emissiveIntensity = panelEmissive;
     }
     for (const pl of this.ledPanelLights) {
-      pl.intensity = mode === "bright" ? 1.05 : (mode === "dim" ? 0.35 : 0.0);
+      pl.intensity = panelLightInt;
       pl.color.set(panelCol);
     }
+
+    // Circuit 4: Low-Level Warm 2200K Grazing (Island Plinth + RSJ Ceiling Cove + Stained Glass Reveals + Patio Uplights)
+    const coveCol = "#ffad55";
+    for (const cm of this.coveMeshes) {
+      cm.emissive.set(coveCol);
+      cm.emissiveIntensity = coveOn ? 2.2 : 0.0;
+    }
+    for (const cl of this.coveLights) {
+      cl.color.set(coveCol);
+      cl.intensity = coveOn ? (cl.userData.baseIntensity || 0.85) : 0.0;
+    }
+  }
+
+  _updatePendantHeights() {
+    const ceilH = this.data?.meta?.ceilingHeight || 2.73;
+    for (const p of this.pendantRefs) {
+      const high = this.options.pendantDrop === "high" || (p.autoHighWhenClosed && this.extensionT < 0.35);
+      const targetGlobeBot = high ? 2.22 : 1.66;
+      const globeCenterY = targetGlobeBot + p.globeR;
+      const collarTopY = globeCenterY + p.globeR + 0.095;
+      p.fixtureGroup.position.y = globeCenterY - p.baseZ;
+
+      const roseBotY = ceilH - 0.032;
+      const cordLen = Math.max(0.10, roseBotY - collarTopY);
+      p.cordMesh.position.y = collarTopY - p.baseZ;
+      p.cordMesh.scale.y = cordLen;
+    }
+  }
+
+  applyLightingScene(sceneName) {
+    this.options.lightMode = sceneName;
+    if (sceneName === "chef") {
+      this.options.spotsOn = true;
+      this.options.spotsIntensity = 1.0;
+      this.options.spotsWarm = false;
+      this.options.pendantsOn = false;
+      this.options.pendantsIntensity = 0.0;
+      this.options.pendantDrop = "high";
+      this.options.panelOn = true;
+      this.options.panelMode = "bright";
+      this.options.coveOn = false;
+    } else if (sceneName === "everyday") {
+      this.options.spotsOn = true;
+      this.options.spotsIntensity = 0.45;
+      this.options.spotsWarm = true;
+      this.options.pendantsOn = true;
+      this.options.pendantsIntensity = 0.80;
+      this.options.pendantDrop = "low";
+      this.options.panelOn = true;
+      this.options.panelMode = "warm";
+      this.options.coveOn = true;
+    } else if (sceneName === "cosy") {
+      this.options.spotsOn = false;
+      this.options.spotsIntensity = 0.0;
+      this.options.spotsWarm = true;
+      this.options.pendantsOn = true;
+      this.options.pendantsIntensity = 0.95;
+      this.options.pendantDrop = "low";
+      this.options.panelOn = true;
+      this.options.panelMode = "warm";
+      this.options.coveOn = true;
+    } else {
+      this.options.spotsOn = false;
+      this.options.spotsIntensity = 0.0;
+      this.options.pendantsOn = false;
+      this.options.pendantsIntensity = 0.0;
+      this.options.panelOn = false;
+      this.options.panelMode = "off";
+      this.options.coveOn = false;
+    }
+    this._applyLighting();
   }
 
   _buildGardenBackdrop() {
@@ -909,17 +1120,56 @@ export class Planner3D {
   _initEvents() {
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const floorHit = new THREE.Vector3();
     let downPos = null;
 
+    this.pinsGroup = new THREE.Group();
+    this.scene.add(this.pinsGroup);
+
+    const raycastCoord = (clientX, clientY) => {
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, this.camera);
+      const targets = [
+        ...this.itemsGroup.children.filter((c) => c.visible),
+        ...(this.roomGroup ? this.roomGroup.children.filter((c) => c.visible) : []),
+      ];
+      const hits = raycaster.intersectObjects(targets, true);
+      if (hits.length > 0) {
+        const p = hits[0].point;
+        return { x: p.x, y: p.z, z: Math.max(0, p.y) };
+      }
+      if (raycaster.ray.intersectPlane(floorPlane, floorHit)) {
+        return { x: floorHit.x, y: floorHit.z, z: 0 };
+      }
+      return null;
+    };
+
+    this.renderer.domElement.addEventListener("pointermove", (e) => {
+      if (downPos) return; // skip while orbiting
+      const pt = raycastCoord(e.clientX, e.clientY);
+      if (pt) this.cb.onHoverCoord3D?.(pt);
+    });
+
     this.renderer.domElement.addEventListener("pointerdown", (e) => {
-      downPos = { x: e.clientX, y: e.clientY };
+      downPos = { x: e.clientX, y: e.clientY, shift: e.shiftKey };
     });
 
     this.renderer.domElement.addEventListener("pointerup", (e) => {
       if (!downPos) return;
       const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+      const wasShift = downPos.shift || e.shiftKey;
       downPos = null;
       if (dist > 6) return; // was an orbit drag
+
+      if (wasShift) {
+        const pt = raycastCoord(e.clientX, e.clientY);
+        if (pt) this.cb.onPinCoord?.(pt);
+        return;
+      }
 
       const rect = this.renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -939,6 +1189,26 @@ export class Planner3D {
       this.setSelected(null);
       this.cb.onSelect?.(null);
     });
+  }
+
+  setPins(pins) {
+    if (!this.pinsGroup) return;
+    while (this.pinsGroup.children.length) {
+      this.pinsGroup.remove(this.pinsGroup.children[0]);
+    }
+    const sphereGeo = new THREE.SphereGeometry(0.055, 16, 12);
+    const stemGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 8);
+    const pinMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.45, roughness: 0.3 });
+    for (const pin of pins) {
+      const zH = Math.max(0.15, pin.z !== null && pin.z !== undefined ? pin.z : 0.92);
+      const stem = new THREE.Mesh(stemGeo, pinMat);
+      stem.scale.set(1, zH, 1);
+      stem.position.set(pin.x, zH / 2, pin.y);
+      this.pinsGroup.add(stem);
+      const head = new THREE.Mesh(sphereGeo, pinMat);
+      head.position.set(pin.x, zH, pin.y);
+      this.pinsGroup.add(head);
+    }
   }
 
   setData(data) {
@@ -981,7 +1251,7 @@ export class Planner3D {
         }
       }
     }
-    if (key === "sunOn" || key === "lightMode") {
+    if (["sunOn", "lightMode", "spotsOn", "spotsIntensity", "spotsWarm", "pendantsOn", "pendantsIntensity", "pendantDrop", "panelOn", "panelMode", "coveOn"].includes(key)) {
       this._applyLighting();
     }
     if (key === "cutawayWalls" && !val) {
@@ -992,6 +1262,24 @@ export class Planner3D {
   setSelected(id) {
     this.selectedId = id;
     this._updateSelectionHighlight();
+  }
+
+  setExtension(t) {
+    this.extensionT = Math.max(0, Math.min(1, Number(t) || 0));
+    for (const [, grp] of this.itemMeshes) {
+      const item = grp.userData.itemRef;
+      if (!item || !item.kinetic) continue;
+      const k = resolveKineticItem(item, this.extensionT);
+      grp.position.set(k.cx, k.z, k.cy);
+      grp.rotation.y = -THREE.MathUtils.degToRad(k.rot);
+      grp.scale.x = k.scaleX;
+      const extraOk = !grp.userData.isExtra || this.options.showExtras;
+      grp.visible = k.visible && extraOk;
+      if (grp.userData.recessedLeg) {
+        grp.userData.recessedLeg.visible = this.extensionT > 0.03;
+      }
+    }
+    this._applyLighting();
   }
 
   updateItemTransform(item) {
@@ -1101,7 +1389,7 @@ export class Planner3D {
       const sb = pal.splashback;
       let mat;
       if (sb.style === "stainless") {
-        mat = new THREE.MeshStandardMaterial({ color: sb.color || "#cfd5db", metalness: 0.78, roughness: 0.28 });
+        mat = this._trackReflective(new THREE.MeshStandardMaterial({ color: sb.color || "#cfd6de", metalness: 0.78, roughness: 0.30, envMapIntensity: 0.92 }));
       } else if (sb.style === "glass") {
         mat = new THREE.MeshStandardMaterial({ color: sb.color || "#dbe4ec", metalness: 0.16, roughness: 0.06 });
       } else {
@@ -1124,21 +1412,41 @@ export class Planner3D {
           return Math.max(x0, tx0) < Math.min(x1, tx1);
         });
 
-      // 1. West wall splashback (behind sink/cook run, starting right after West tall unit up to y = 3.93)
-      const westTalls = variant.items.filter((it) => it.category === "tall_cabinet" && it.cx < 0.8 && it.cy < 2.6);
+      // 1. West wall splashback (behind sink/cook run, starting right after West tall unit up to y = 4.00)
+      const westTalls = variant.items.filter((it) => it.category === "tall_cabinet" && it.cx < 0.8 && it.cy < 3.0);
       const westStartY = westTalls.length ? Math.max(...westTalls.map((t) => t.cy + t.w / 2)) : 1.09;
-      const westLen = Math.max(0, 3.92 - westStartY);
+      const westLen = Math.max(0, 3.99 - westStartY);
       if (westLen > 0.2) {
-        addPanel(0.014, 0.98, westLen, 0.012, 0.90 + 0.49, westStartY + westLen / 2);
+        addPanel(0.014, 0.95, westLen, 0.012, 0.90 + 0.475, westStartY + westLen / 2);
       }
 
-      // 2. South wall under stained-glass windows (x = 0.00..2.53): 38cm upstand stopping dead-flush at sill 1.28m
-      addPanel(0.22, 0.38, 0.014, 0.11, 1.09, 3.922);
-      addPanel(1.255, 0.38, 0.014, 0.848, 1.09, 4.048);
-      addPanel(0.424, 0.38, 0.014, 1.688, 1.09, 3.922);
-      addPanel(0.63, 0.38, 0.014, 2.215, 1.09, 4.048);
+      // 2. South wall — full wrap across SW pier, both alcoves, centre pier, AND all four 10cm alcove return walls!
+      if (sb.fullAlcoveWrap) {
+        // SW corner pier (x=0.00..0.23, y=3.992): 76cm full splashback
+        addPanel(0.23, 0.76, 0.014, 0.115, 0.90 + 0.38, 3.992);
+        // 10cm Alcove Return #1 (x=0.23, y=4.00..4.10): 38cm up to West window sill (1.28m)
+        addPanel(0.014, 0.38, 0.105, 0.234, 0.90 + 0.19, 4.048);
+        // Under West stained-glass window (x=0.23..0.785, y=4.090): 38cm right up to sill
+        addPanel(0.555, 0.38, 0.014, 0.508, 0.90 + 0.19, 4.090);
+        // Solid West alcove wall East of West window (x=0.785..1.48, y=4.090): full 76cm splashback!
+        addPanel(0.695, 0.76, 0.014, 1.132, 0.90 + 0.38, 4.090);
+        // 10cm Alcove Return #2 (x=1.48, y=4.00..4.10): full 76cm splashback!
+        addPanel(0.014, 0.76, 0.105, 1.474, 0.90 + 0.38, 4.048);
+        // Protruding pier between windows (x=1.48..1.90, y=3.992): full 76cm splashback!
+        addPanel(0.42, 0.76, 0.014, 1.690, 0.90 + 0.38, 3.992);
+        // 10cm Alcove Return #3 (x=1.90, y=4.00..4.10): 38cm up to East window sill (1.28m)
+        addPanel(0.014, 0.38, 0.105, 1.906, 0.90 + 0.19, 4.048);
+        // Under East stained-glass window (x=1.90..2.53, y=4.090): 38cm right up to sill
+        addPanel(0.63, 0.38, 0.014, 2.215, 0.90 + 0.19, 4.090);
+      } else {
+        // South wall under stained-glass windows (x = 0.00..2.53): 38cm upstand stopping dead-flush at sill 1.28m
+        addPanel(0.23, 0.38, 0.014, 0.115, 1.09, 3.992);
+        addPanel(1.25, 0.38, 0.014, 0.855, 1.09, 4.090);
+        addPanel(0.42, 0.38, 0.014, 1.690, 1.09, 3.992);
+        addPanel(0.63, 0.38, 0.014, 2.215, 1.09, 4.090);
+      }
 
-      // 3. South deep alcove east of East stained-glass window (x = 2.53..4.225, y = 4.048): full 76cm splashback where no tall unit
+      // 3. South deep alcove east of East stained-glass window (x = 2.53..4.225, y = 4.090): full 76cm splashback where no tall unit
       const segs = [];
       let cur = 2.53;
       const sortedTalls = southTalls
@@ -1151,12 +1459,17 @@ export class Planner3D {
       }
       if (4.225 > cur + 0.05) segs.push([cur, 4.225]);
       for (const [a, b] of segs) {
-        addPanel(b - a, 0.76, 0.014, (a + b) / 2, 0.90 + 0.38, 4.048);
+        addPanel(b - a, 0.76, 0.014, (a + b) / 2, 0.90 + 0.38, 4.090);
       }
 
-      // 4. SE return wall (x = 4.225..5.125, y = 3.922): full 76cm splashback if no tall pantry/oven tower there
+      // 10cm Alcove Return #4 (x=4.225, y=4.00..4.10): full 76cm splashback!
+      if (sb.fullAlcoveWrap && !hasTallAt(4.20, 4.30)) {
+        addPanel(0.014, 0.76, 0.105, 4.219, 0.90 + 0.38, 4.048);
+      }
+
+      // 4. SE return wall (x = 4.225..5.125, y = 3.992): full 76cm splashback if no tall pantry/oven tower there
       if (!hasTallAt(4.25, 5.10)) {
-        addPanel(0.90, 0.76, 0.014, 4.675, 0.90 + 0.38, 3.922);
+        addPanel(0.90, 0.76, 0.014, 4.675, 0.90 + 0.38, 3.992);
       }
     }
 
@@ -1421,9 +1734,15 @@ export class Planner3D {
 
   _rebuildItems() {
     this._clearGroup(this.itemsGroup);
+    if (this.reflectiveMaterials) this.reflectiveMaterials = [];
     this.itemMeshes.clear();
     this.ledPanelMeshes = [];
     this.ledPanelLights = [];
+    this.pendantRefs = [];
+    this.taskStripMeshes = [];
+    this.taskStripLights = [];
+    this.coveMeshes = [];
+    this.coveLights = [];
 
     const variant = this.data?.variants?.[this.data.activeVariant];
     if (!variant) return;
@@ -1437,6 +1756,7 @@ export class Planner3D {
         item.category === "seating" ||
         ["chair", "counter_chair", "lounge_counter_chair", "stool"].includes(item.subType);
       grp.userData.itemId = item.id;
+      grp.userData.itemRef = item;
       grp.userData.category = item.category;
       grp.userData.isExtra = isExtra;
       if (item.category === "wall_cabinet") {
@@ -1445,10 +1765,111 @@ export class Planner3D {
       if (isExtra) {
         grp.visible = this.options.showExtras;
       }
+      if (item.kinetic) {
+        const k = resolveKineticItem(item, this.extensionT);
+        grp.position.set(k.cx, k.z, k.cy);
+        grp.rotation.y = -THREE.MathUtils.degToRad(k.rot);
+        grp.scale.x = k.scaleX;
+        grp.visible = k.visible && (!isExtra || this.options.showExtras);
+        if (grp.userData.recessedLeg) {
+          grp.userData.recessedLeg.visible = this.extensionT > 0.03;
+        }
+      }
       this.itemsGroup.add(grp);
       this.itemMeshes.set(item.id, grp);
     }
+    this._buildArchitecturalLighting(variant);
     this._applyLighting();
+  }
+
+  _buildArchitecturalLighting(variant) {
+    const items = variant.items || [];
+    const addCoveStrip = (bw, bh, bd, x, y, z) => {
+      const mat = new THREE.MeshStandardMaterial({
+        color: "#fff3e0",
+        emissive: "#ffad55",
+        emissiveIntensity: 0.0,
+        roughness: 0.3,
+      });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
+      m.position.set(x, y, z);
+      this.itemsGroup.add(m);
+      this.coveMeshes.push(mat);
+      return m;
+    };
+    const addCoveLight = (x, y, z, dist, baseInt) => {
+      const pl = new THREE.PointLight("#ffad55", 0.0, dist, 1.5);
+      pl.position.set(x, y, z);
+      pl.userData.baseIntensity = baseInt;
+      this.itemsGroup.add(pl);
+      this.coveLights.push(pl);
+      return pl;
+    };
+
+    // 1. Island plinth perimeter halo strip (floats island softly on floor in Cosy mode)
+    const islandBase = items.find(it => it.category === "island" && it.subType === "cabinet");
+    if (islandBase) {
+      const ovF = islandBase.overhang || 0;
+      const cabD = islandBase.d - ovF;
+      const cabZ = islandBase.cy + ovF / 2;
+      addCoveStrip(islandBase.w - 0.06, 0.016, 0.014, islandBase.cx, 0.115, cabZ - cabD / 2 + 0.03);
+      addCoveStrip(islandBase.w - 0.06, 0.016, 0.014, islandBase.cx, 0.115, cabZ + cabD / 2 - 0.03);
+      addCoveLight(islandBase.cx - islandBase.w * 0.25, 0.08, islandBase.cy, 3.2, 0.65);
+      addCoveLight(islandBase.cx + islandBase.w * 0.25, 0.08, islandBase.cy, 3.2, 0.65);
+    }
+
+    // 2. RSJ Ceiling Beam cove strip (washes soft warm bounce across ceiling)
+    const rsjNs = items.find(it => it.id === "rsj_beam_ns");
+    if (rsjNs) {
+      addCoveStrip(0.018, 0.018, rsjNs.d - 0.16, rsjNs.cx + rsjNs.w / 2 + 0.008, rsjNs.z + 0.04, rsjNs.cy);
+      addCoveLight(rsjNs.cx + 0.35, 2.58, 1.3, 4.8, 0.85);
+      addCoveLight(rsjNs.cx + 0.35, 2.58, 2.9, 4.8, 0.85);
+    }
+
+    // 3. Stained Glass Window Reveal Warm Uplights
+    const room = variant.room || this.data?.room;
+    if (room?.openings) {
+      for (const op of room.openings) {
+        if (op.stainedGlass) {
+          const mx = (op.x1 + op.x2) / 2;
+          const my = (op.y1 + op.y2) / 2 - 0.05;
+          const len = Math.hypot(op.x2 - op.x1, op.y2 - op.y1);
+          addCoveStrip(Math.max(0.35, len - 0.08), 0.014, 0.018, mx, (op.sillHeight || 1.28) + 0.015, my);
+          addCoveLight(mx, (op.sillHeight || 1.28) + 0.28, my - 0.08, 2.2, 0.45);
+        }
+      }
+    }
+
+    // 4. Warm Sandstone Garden Patio Uplights (outside the 3.12m East slider)
+    addCoveLight(5.95, 0.45, 1.15, 5.0, 0.95);
+    addCoveLight(5.95, 0.45, 2.95, 5.0, 0.95);
+
+    // 5. Circuit 1: Under-Canopy & West Dresser 4000K Task Strip Lights
+    const addTaskStrip = (bw, bd, x, y, z) => {
+      const mat = new THREE.MeshStandardMaterial({
+        color: "#ffffff",
+        emissive: "#f4f8ff",
+        emissiveIntensity: 0.0,
+        roughness: 0.2,
+      });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.012, bd), mat);
+      m.position.set(x, y, z);
+      this.itemsGroup.add(m);
+      this.taskStripMeshes.push(mat);
+      const tl = new THREE.PointLight("#f4f8ff", 0.0, 3.6, 1.6);
+      tl.position.set(x, y - 0.14, z);
+      this.itemsGroup.add(tl);
+      this.taskStripLights.push(tl);
+    };
+    const hob = items.find(it => it.subType === "induction_full" && it.hasCanopy);
+    if (hob) {
+      addTaskStrip((hob.canopyWidth || 1.2) - 0.16, 0.024, hob.cx + (hob.canopyOffsetX || 0), 1.64, hob.cy - 0.04);
+    }
+    const westDresser = items.find(it => /west_dresser|west_wall|w_high_cabs/.test(it.id || ""));
+    if (westDresser) {
+      const stripY = (westDresser.z && westDresser.z > 1.2) ? (westDresser.z - 0.01) : 1.52;
+      addTaskStrip(0.024, Math.min(1.4, westDresser.w - 0.16), westDresser.cx + 0.14, stripY, westDresser.cy);
+    }
   }
 
   _buildItemMesh(item) {
@@ -1459,8 +1880,13 @@ export class Planner3D {
 
     const bodyMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.58, metalness: 0.05 });
     const darkTrimMat = new THREE.MeshStandardMaterial({ color: "#22262b", roughness: 0.7 });
-    const metalMat = new THREE.MeshStandardMaterial({ color: "#cfd6de", roughness: 0.28, metalness: 0.78 });
-    const worktopMat = new THREE.MeshStandardMaterial({ color: wtColor, roughness: 0.25, metalness: 0.08 });
+    const isSteelColor = (hex) => ["#c6cdd4", "#c2c9d0", "#cfd6de", "#bfc7cf", "#b8c0c8", "#c9d0d6"].includes((hex || "").toLowerCase());
+    const STEEL_PROPS = { color: "#cfd6de", roughness: 0.30, metalness: 0.78, envMapIntensity: 0.92 };
+    const metalMat = this._trackReflective(new THREE.MeshStandardMaterial(STEEL_PROPS));
+    const isSteelWt = item.worktopMaterial === "stainless" || isSteelColor(wtColor);
+    const worktopMat = isSteelWt
+      ? this._trackReflective(new THREE.MeshStandardMaterial(STEEL_PROPS))
+      : new THREE.MeshStandardMaterial({ color: wtColor, roughness: 0.25, metalness: 0.08 });
 
     const addBox = (bw, bh, bd, x, y, z, mat) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
@@ -1484,6 +1910,26 @@ export class Planner3D {
         color: new THREE.Color(baseColor).multiplyScalar(0.95),
         roughness: 0.5,
       });
+
+      if (frontStyle === "grid_2x3") {
+        // 2 columns × 3 rows of crisp 900×900mm handleless push-open square doors (zero handles!)
+        const cols = item.doorCols || 2;
+        const rows = item.doorRows || 3;
+        const seam = 0.008;
+        const cellW = (w - seam * (cols + 1)) / cols;
+        const cellH = (panelH - seam * (rows + 1)) / rows;
+        const seamMat = new THREE.MeshStandardMaterial({ color: "#1c2026", roughness: 0.85 });
+        // Subtle recessed dark backing plane so crisp 8mm shadow lines read sharply between every 900×900 square
+        addBox(w - 0.004, panelH - 0.004, 0.008, 0, (yBot + yTop) / 2, -d / 2 - 0.002, seamMat);
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const px = -w / 2 + seam + cellW * (c + 0.5) + c * seam;
+            const py = yBot + seam + cellH * (r + 0.5) + r * seam;
+            addBox(cellW, cellH, 0.022, px, py, -d / 2 - 0.011, doorMat);
+          }
+        }
+        return;
+      }
 
       if (frontStyle === "drawers") {
         // 3-tier handleless push-open drawer bank (shallow cutlery top + 2 deep pan drawers)
@@ -1709,7 +2155,7 @@ export class Planner3D {
       if (item.hasCanopy) {
         const ceilH = this.data?.meta?.ceilingHeight || 2.70;
         const baseZ = item.z || 0.90;
-        const steelHood = new THREE.MeshStandardMaterial({ color: "#c9d0d6", roughness: 0.28, metalness: 0.78 });
+        const steelHood = this._trackReflective(new THREE.MeshStandardMaterial(STEEL_PROPS));
         const baffleMat = new THREE.MeshStandardMaterial({ color: "#8c96a0", roughness: 0.35, metalness: 0.85 });
         const hoodBot = 1.65 - baseZ; // 750mm above worktop (real spec!)
         const hoodH = 0.24;
@@ -1743,7 +2189,7 @@ export class Planner3D {
       if (item.hasCanopy) {
         const ceilH = this.data?.meta?.ceilingHeight || 2.70;
         const baseZ = item.z || 0.90;
-        const steelHood = new THREE.MeshStandardMaterial({ color: "#c9d0d6", roughness: 0.28, metalness: 0.78 });
+        const steelHood = this._trackReflective(new THREE.MeshStandardMaterial(STEEL_PROPS));
         const baffleMat = new THREE.MeshStandardMaterial({ color: "#8c96a0", roughness: 0.35, metalness: 0.85 });
         const hoodBot = 1.65 - baseZ; // 750mm optimal gas/wok capture height!
         const hoodH = 0.28;
@@ -1757,12 +2203,58 @@ export class Planner3D {
       return g;
     }
 
+    if (item.subType === "kinetic_leaf") {
+      // Off-the-shelf Atim / Pöttker aluminium kinetic worktop extension leaf (slab + visible brushed-aluminium rails & optional support leg)
+      const slabT = Math.min(0.045, Math.max(0.028, h));
+      const slabCol = item.worktopColor || baseColor;
+      const slabIsSteel = item.worktopMaterial === "stainless" || /steel|brushed|stainless/i.test(item.label || "") || isSteelColor(slabCol);
+      const slabMat = slabIsSteel
+        ? this._trackReflective(new THREE.MeshStandardMaterial(STEEL_PROPS))
+        : new THREE.MeshStandardMaterial({ color: slabCol, roughness: 0.36, metalness: 0.08 });
+      const railMat = new THREE.MeshStandardMaterial({ color: "#b8c2cc", roughness: 0.25, metalness: 0.85 });
+      addBox(w, slabT, d, 0, slabT / 2, 0, slabMat);
+      // Twin recessed brushed-aluminium Atim slide rails underneath
+      addBox(w - 0.08, 0.026, 0.036, 0, -0.014, -d * 0.34, railMat);
+      addBox(w - 0.08, 0.026, 0.036, 0, -0.014, d * 0.34, railMat);
+      // Optional slim telescopic support leg(s) at the far East end (for Atim Lunch / Sestante long spans)
+      if (item.hasSupportLeg) {
+        const legH = Math.max(0.60, (item.z || 0.75) - 0.01);
+        const legMat = new THREE.MeshStandardMaterial({ color: "#3b424d", roughness: 0.35, metalness: 0.75 });
+        addBox(0.04, legH, 0.04, w / 2 - 0.06, -legH / 2, -d * 0.38, legMat);
+        addBox(0.04, legH, 0.04, w / 2 - 0.06, -legH / 2, d * 0.38, legMat);
+        addBox(0.03, 0.03, d * 0.76, w / 2 - 0.06, -legH + 0.08, 0, legMat);
+      }
+      return g;
+    }
+
+    if (item.subType === "plinth_drawer") {
+      // Blum SPACE STEP push-open toe-kick plinth drawer (120mm tall, subtle dark-anthracite front + brushed-steel kick reveal)
+      const faceMat = new THREE.MeshStandardMaterial({ color: item.color || "#262b32", roughness: 0.48, metalness: 0.25 });
+      const stripMat = new THREE.MeshStandardMaterial({ color: "#b6c0ca", roughness: 0.3, metalness: 0.8 });
+      addBox(w - 0.01, h, 0.022, 0, h / 2, -d / 2 - 0.008, faceMat);
+      addBox(w - 0.04, 0.014, 0.026, 0, h - 0.012, -d / 2 - 0.012, stripMat);
+      return g;
+    }
+
+    if (item.subType === "plinth_heater") {
+      // Smith's Space Saver / Myson Kickspace brushed-stainless slatted hydronic plinth heater grille
+      const frameMat = new THREE.MeshStandardMaterial({ color: "#bfc7cf", roughness: 0.28, metalness: 0.82 });
+      const ventMat = new THREE.MeshStandardMaterial({ color: "#1d2228", roughness: 0.75 });
+      addBox(w, h, 0.02, 0, h / 2, 0, frameMat);
+      for (let vi = 0; vi < 4; vi++) {
+        const vy = 0.02 + vi * ((h - 0.04) / 3);
+        addBox(w - 0.05, 0.011, 0.024, 0, vy, -0.002, ventMat);
+      }
+      return g;
+    }
+
     if (item.subType === "wall_mirror") {
-      // Architectural framed silver mirror (clean metallic silver finish)
-      const frameMat = new THREE.MeshStandardMaterial({ color: item.color || "#3a3530", roughness: 0.35, metalness: 0.65 });
-      const silverMat = new THREE.MeshStandardMaterial({ color: "#dce3ea", roughness: 0.08, metalness: 0.92 });
+      // Architectural silver mirror (reflects garden & room via scoped PMREM envMap)
+      const frameMat = new THREE.MeshStandardMaterial({ color: item.color || "#2c313a", roughness: 0.35, metalness: 0.65 });
+      const silverMat = this._trackReflective(new THREE.MeshStandardMaterial({ color: "#c4d7e8", roughness: 0.05, metalness: 0.94, envMapIntensity: 1.25 }));
+      const border = item.frameless ? 0.008 : 0.032;
       addBox(w, h, d, 0, h / 2, 0, frameMat);
-      addBox(w - 0.04, h - 0.04, 0.008, 0, h / 2, -d / 2 - 0.003, silverMat);
+      addBox(w - border, h - border, 0.008, 0, h / 2, -d / 2 - 0.004, silverMat);
       return g;
     }
 
@@ -1966,6 +2458,25 @@ export class Planner3D {
       return g;
     }
 
+    if (item.subType === "oven_combi_tower") {
+      // 600mm floor-to-ceiling tower with eye-level 60cm single oven (0.62..1.22) + 45cm combi-MW stacked above (1.25..1.70) + upper/lower cupboards
+      const plinth = 0.12;
+      addBox(w, plinth, d - 0.05, 0, plinth / 2, 0.025, darkTrimMat);
+      addBox(w, h - plinth, d, 0, plinth + (h - plinth) / 2, 0, bodyMat);
+      const glassDoorMat = new THREE.MeshStandardMaterial({ color: "#14171c", roughness: 0.12, metalness: 0.42 });
+      addCabinetFronts(plinth, 0.60, 1);
+      addCabinetFronts(1.73, h, 2);
+      // Lower 60cm single oven (center y = 0.92)
+      addBox(w - 0.03, 0.58, 0.026, 0, 0.92, -d / 2 - 0.008, metalMat);
+      addBox(w - 0.09, 0.44, 0.022, 0, 0.89, -d / 2 - 0.018, glassDoorMat);
+      addBox(w - 0.14, 0.022, 0.036, 0, 1.10, -d / 2 - 0.038, metalMat);
+      // Upper 45cm combi-microwave stacked directly above (center y = 1.48)
+      addBox(w - 0.03, 0.44, 0.026, 0, 1.48, -d / 2 - 0.008, metalMat);
+      addBox(w - 0.09, 0.32, 0.022, 0, 1.46, -d / 2 - 0.018, glassDoorMat);
+      addBox(w - 0.14, 0.018, 0.032, 0, 1.61, -d / 2 - 0.034, metalMat);
+      return g;
+    }
+
     if (item.subType === "combi_tower") {
       // 600mm floor-to-ceiling tower with eye-level 45cm combi-microwave + full-depth upper & lower cupboards
       const plinth = 0.12;
@@ -2052,6 +2563,235 @@ export class Planner3D {
       const glassDoorMat = new THREE.MeshStandardMaterial({ color: "#14171c", roughness: 0.12, metalness: 0.45 });
       addBox(w - 0.04, mwH, 0.024, 0, mwCenterY, -d / 2 - 0.008, metalMat);
       addBox(w - 0.12, mwH - 0.08, 0.02, -0.02, mwCenterY, -d / 2 - 0.018, glassDoorMat);
+      return g;
+    }
+
+    if (item.subType === "flush_fridge_french" || item.subType === "flush_fridge_twin" || item.subType === "flush_fridge_single") {
+      // LG Fit & Max / Flush Zero-Clearance Brushed Stainless Fridge inside a floor-to-ceiling matte monolith
+      // with crisp matte-black shadow reveal & push-open ceiling bridge cupboards!
+      const isTwin = item.subType === "flush_fridge_twin";
+      const isSingle = item.subType === "flush_fridge_single";
+      const fridgeH = (isTwin || isSingle) ? 2.03 : 1.86;
+      const shadowGap = 0.014;
+      const cabMat = new THREE.MeshStandardMaterial({
+        color: item.surroundColor || "#dcd6cc",
+        roughness: 0.62,
+      });
+      const blackRevealMat = new THREE.MeshStandardMaterial({ color: "#121519", roughness: 0.75 });
+      const steelDoorMat = new THREE.MeshStandardMaterial({
+        color: item.fridgeColor || "#b4bcc4",
+        roughness: 0.26,
+        metalness: 0.74,
+      });
+      const steelSeamMat = new THREE.MeshStandardMaterial({ color: "#1e2228", roughness: 0.6 });
+
+      // Full-height matte carcass surround (left/right cheeks + full-depth ceiling bridge above fridge)
+      addBox(w, h, d - 0.025, 0, h / 2, 0.012, cabMat);
+      // Matte-black recessed shadow perimeter frame around the stainless fridge opening
+      addBox(w - 0.008, fridgeH + shadowGap, 0.026, 0, (fridgeH + shadowGap) / 2, -d / 2 + 0.014, blackRevealMat);
+
+      const innerW = w - shadowGap * 2 - 0.008;
+      const doorZ = -d / 2 + 0.006;
+
+      if (isSingle) {
+        // Exact single 60-70cm tall flat handleless brushed-stainless LG Fit & Max door (top fridge / bottom freezer)
+        const splitY = 0.78;
+        const topH = fridgeH - splitY - 0.012;
+        addBox(innerW, topH, 0.022, 0, splitY + 0.012 + topH / 2, doorZ, steelDoorMat);
+        const botH = splitY - 0.024;
+        addBox(innerW, botH, 0.022, 0, 0.018 + botH / 2, doorZ, steelDoorMat);
+        addBox(innerW - 0.01, 0.012, 0.014, 0, splitY + 0.003, doorZ + 0.004, steelSeamMat);
+      } else if (isTwin) {
+        // Two side-by-side 60cm flat handleless brushed-stainless LG Fit & Max doors (top fridge / bottom freezer)
+        const singleW = (innerW - 0.012) / 2;
+        const splitY = 0.78;
+        for (const side of [-1, 1]) {
+          const sx = side * (singleW / 2 + 0.006);
+          const topH = fridgeH - splitY - 0.012;
+          addBox(singleW, topH, 0.022, sx, splitY + 0.012 + topH / 2, doorZ, steelDoorMat);
+          const botH = splitY - 0.024;
+          addBox(singleW, botH, 0.022, sx, 0.018 + botH / 2, doorZ, steelDoorMat);
+          addBox(singleW - 0.01, 0.012, 0.014, sx, splitY + 0.003, doorZ + 0.004, steelSeamMat);
+        }
+      } else {
+        // Wide 86cm Zero-Clearance French-Door top + 2 uninterrupted full-width bottom freezer drawers
+        const splitY = 0.74;
+        const fHalfW = (innerW - 0.008) / 2;
+        const topH = fridgeH - splitY - 0.012;
+        addBox(fHalfW, topH, 0.022, -fHalfW / 2 - 0.004, splitY + 0.012 + topH / 2, doorZ, steelDoorMat);
+        addBox(fHalfW, topH, 0.022, fHalfW / 2 + 0.004, splitY + 0.012 + topH / 2, doorZ, steelDoorMat);
+        const dH = (splitY - 0.032) / 2;
+        addBox(innerW, dH, 0.022, 0, 0.018 + dH / 2, doorZ, steelDoorMat);
+        addBox(innerW, dH, 0.022, 0, 0.018 + dH + 0.010 + dH / 2, doorZ, steelDoorMat);
+      }
+
+      // Flush handleless push-open ceiling bridge cupboards above fridge (fridgeH -> h)
+      // Rendered with a crisp dark recessed shadow reveal on all 4 edges so the separate door line reads unmistakably!
+      const bridgeBot = fridgeH + shadowGap;
+      const bridgeH = h - bridgeBot;
+      if (bridgeH > 0.14) {
+        const seam = 0.008;
+        addBox(w - 0.004, bridgeH - 0.002, 0.012, 0, bridgeBot + bridgeH / 2, doorZ + 0.008, blackRevealMat);
+        const doorCount = isSingle ? 1 : 2;
+        const bw = (w - seam * (doorCount + 1)) / doorCount;
+        const bridgeDoorMat = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(item.surroundColor || "#dcd6cc").multiplyScalar(0.96),
+          roughness: 0.52,
+        });
+        for (let i = 0; i < doorCount; i++) {
+          const px = -w / 2 + seam + bw * (i + 0.5) + i * seam;
+          addBox(bw, bridgeH - seam * 2, 0.022, px, bridgeBot + bridgeH / 2, doorZ - 0.002, bridgeDoorMat);
+        }
+      }
+      return g;
+    }
+
+    if (item.subType === "recoil_pendant") {
+      // Smoked amber-gold blown-glass globe pendant + brushed brass rose + black helical rise-and-fall recoil cord
+      const ceilH = this.data?.meta?.ceilingHeight || 2.73;
+      const baseZ = item.z || 1.66;
+      const globeR = Math.min(0.14, (w || 0.26) / 2);
+
+      const brassMat = this._trackReflective(new THREE.MeshStandardMaterial({
+        color: "#cca85e",
+        roughness: 0.26,
+        metalness: 0.86,
+        envMapIntensity: 1.0,
+      }));
+      const collarDarkMat = new THREE.MeshStandardMaterial({ color: "#343940", roughness: 0.55, metalness: 0.3 });
+      const cordMat = new THREE.MeshStandardMaterial({ color: "#15181d", roughness: 0.65, metalness: 0.15 });
+      const glassMat = this._trackReflective(new THREE.MeshPhysicalMaterial({
+        color: "#b99252",
+        roughness: 0.08,
+        metalness: 0.10,
+        transparent: true,
+        opacity: 0.44,
+        envMapIntensity: 1.15,
+        depthWrite: false,
+      }));
+      const haloMat = new THREE.MeshStandardMaterial({
+        color: "#fff5df",
+        emissive: "#ffbb66",
+        emissiveIntensity: 2.2,
+        roughness: 0.15,
+      });
+      const bulbMat = new THREE.MeshStandardMaterial({
+        color: "#fff6e5",
+        emissive: "#ffbb66",
+        emissiveIntensity: 1.8,
+        roughness: 0.2,
+      });
+
+      const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.058, 0.032, 20), brassMat);
+      rose.position.set(0, ceilH - baseZ - 0.016, 0);
+      g.add(rose);
+
+      const turns = 15;
+      const pts = [];
+      const segs = turns * 10;
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const ang = u * turns * Math.PI * 2;
+        const rad = (u < 0.05 || u > 0.95) ? 0.002 : 0.011;
+        pts.push(new THREE.Vector3(Math.cos(ang) * rad, u, Math.sin(ang) * rad));
+      }
+      const cordCurve = new THREE.CatmullRomCurve3(pts);
+      const cordGeo = new THREE.TubeGeometry(cordCurve, segs, 0.0032, 6, false);
+      const cordMesh = new THREE.Mesh(cordGeo, cordMat);
+      g.add(cordMesh);
+
+      const fixtureGroup = new THREE.Group();
+      const capBrass = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.018, 16), brassMat);
+      capBrass.position.y = globeR + 0.082;
+      const collarSlate = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.056, 16), collarDarkMat);
+      collarSlate.position.y = globeR + 0.046;
+      const neckBrass = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.022, 16), brassMat);
+      neckBrass.position.y = globeR + 0.008;
+      const globe = new THREE.Mesh(
+        new THREE.SphereGeometry(globeR, 28, 22, 0, Math.PI * 2, 0, Math.PI * 0.86),
+        glassMat
+      );
+      const bottomRimR = globeR * Math.sin(Math.PI * 0.86);
+      const bottomRimY = globeR * Math.cos(Math.PI * 0.86);
+      const haloRing = new THREE.Mesh(new THREE.TorusGeometry(bottomRimR, 0.0065, 10, 28), haloMat);
+      haloRing.rotation.x = Math.PI / 2;
+      haloRing.position.y = bottomRimY;
+      const innerRing = new THREE.Mesh(new THREE.TorusGeometry(globeR * 0.34, 0.0055, 8, 20), bulbMat);
+      innerRing.rotation.x = Math.PI / 2;
+      innerRing.position.y = 0.018;
+      const pLight = new THREE.PointLight("#ffbb66", 1.2, 4.4, 1.5);
+      pLight.position.set(0, -0.04, 0);
+
+      fixtureGroup.add(capBrass, collarSlate, neckBrass, globe, haloRing, innerRing, pLight);
+      g.add(fixtureGroup);
+
+      this.pendantRefs.push({
+        id: item.id,
+        baseZ,
+        globeR,
+        autoHighWhenClosed: !!item.autoHighWhenClosed,
+        fixtureGroup,
+        cordMesh,
+        haloMat,
+        bulbMat,
+        light: pLight,
+      });
+      return g;
+    }
+
+    if (item.subType === "waterfall_bridge") {
+      // Thick sliding upper worktop + EITHER pure vertical recessed blade (vanishes when closed!),
+      // recessed T-leg, OR solid East waterfall leg!
+      const isPillar = item.legStyle === "recessed_pillar";
+      const isTLeg = item.legStyle === "recessed_t_leg";
+      const slabT = (isPillar || isTLeg) ? 0.052 : 0.06;
+      const topZ = h; // local top height (0.958m)
+      const isSteel = item.worktopMaterial === "stainless" || /steel|brushed|stainless/i.test(item.label || "") || isSteelColor(baseColor);
+      const bridgeMat = isSteel
+        ? this._trackReflective(new THREE.MeshStandardMaterial(STEEL_PROPS))
+        : new THREE.MeshStandardMaterial({ color: baseColor || "#c6cdd4", roughness: 0.45, metalness: 0.08 });
+      addBox(w, slabT, d, 0, topZ - slabT / 2, 0, bridgeMat);
+      addBox(w * 0.86, 0.010, d * 0.86, -w * 0.03, topZ - slabT - 0.005, 0, darkTrimMat);
+
+      if (isPillar) {
+        // Pure vertical architectural blade — NO top or bottom splay, recessed inside the base island so it vanishes when closed!
+        const legX = w / 2 - 0.20;
+        const legZ = 0.08;
+        const legMat = this._trackReflective(new THREE.MeshStandardMaterial({
+          color: item.legColor || "#2c313a",
+          roughness: 0.34,
+          metalness: 0.72,
+          envMapIntensity: 0.85,
+        }));
+        const legBot = 0.006;
+        const legTop = topZ - slabT;
+        const colH = Math.max(0.2, legTop - legBot);
+        const legMesh = addBox(0.095, colH, 0.28, legX, legBot + colH / 2, legZ, legMat);
+        legMesh.visible = this.extensionT > 0.03;
+        g.userData.recessedLeg = legMesh;
+      } else if (isTLeg) {
+        const legX = w / 2 - 0.16;
+        const legMat = new THREE.MeshStandardMaterial({
+          color: item.legColor || "#2c313a",
+          roughness: 0.34,
+          metalness: 0.72,
+          envMapIntensity: 0.9,
+        });
+        const legBot = 0.008;
+        const legTop = topZ - slabT;
+        const footH = 0.028;
+        const topBarH = 0.024;
+        const colH = Math.max(0.2, legTop - legBot - footH - topBarH);
+        const tSpan = d * 0.64;
+        addBox(0.16, topBarH, tSpan, legX, legTop - topBarH / 2, 0, legMat);
+        addBox(0.095, colH, 0.26, legX, legBot + footH + colH / 2, 0, legMat);
+        addBox(0.14, footH, tSpan, legX, legBot + footH / 2, 0, legMat);
+        addBox(0.07, 0.008, 0.07, legX, 0.004, -tSpan * 0.38, darkTrimMat);
+        addBox(0.07, 0.008, 0.07, legX, 0.004, tSpan * 0.38, darkTrimMat);
+      } else {
+        const legH = topZ - slabT - 0.004;
+        addBox(slabT, legH, d, w / 2 - slabT / 2, 0.004 + legH / 2, 0, bridgeMat);
+      }
       return g;
     }
 
@@ -2345,7 +3085,7 @@ export class Planner3D {
     // Default: Base cabinet / Island / Sink / XXL Sink / Prep Sink / Tall cabinet / Wall cabinet
     const isWall = item.category === "wall_cabinet";
     const isTall = item.category === "tall_cabinet" || h > 1.3;
-    const plinth = isWall ? 0 : 0.13;
+    const plinth = isWall ? 0 : (item.frontStyle === "grid_2x3" ? 0.03 : 0.13);
     const wtThick = isWall || isTall ? 0 : 0.038;
     const ovF = (!isWall && !isTall && item.overhang) ? Math.min(d * 0.45, item.overhang) : 0;
     const ovR = (!isWall && !isTall && item.overhangRight) ? Math.min(w * 0.35, item.overhangRight) : 0;
@@ -2398,7 +3138,7 @@ export class Planner3D {
     }
 
     // Brushed stainless steel slatted dish-drying rack mounted 280mm below over-sink wall cabinets (fits tall wine & pint glasses standing upright!)
-    if (isWall && (item.hasDryingSlats || /w_high_cabs/.test(item.id))) {
+    if (isWall && !item.noDryingSlats && (item.hasDryingSlats || /w_high_cabs/.test(item.id))) {
       const dropH = 0.28; // 280mm clear vertical space for tall wine/pint glasses standing up
       const rackY = -dropH;
       const rackW = w - 0.04;
